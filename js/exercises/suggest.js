@@ -29,6 +29,28 @@ const SECTION_MODULE = {};
 for (const m of MODULES) for (const s of m.sections) SECTION_MODULE[s.id] = m.id;
 const MODULE_TITLE = Object.fromEntries(MODULES.map(m => [m.id, m.title]));
 
+// Champs rom de chaque module : { fieldId, ids:Set }. Un id de mouvement est « ambigu » s'il désigne des
+// mouvements différents selon le champ (ex. coude_poignet_main : 'flexion' du coude / du poignet).
+const MODULE_ROM = {};
+const AMBIGUOUS = {};
+for (const m of MODULES) {
+  const fields = [];
+  const labels = {};
+  for (const s of m.sections) for (const f of s.fields) {
+    if (f.type !== 'rom') continue;
+    fields.push({ fieldId: f.id, ids: new Set((f.movements || []).map(mv => mv.id)) });
+    for (const mv of f.movements || []) (labels[mv.id] ||= new Set()).add(mv.label);
+  }
+  MODULE_ROM[m.id] = fields;
+  AMBIGUOUS[m.id] = new Set(Object.keys(labels).filter(id => labels[id].size > 1));
+}
+
+// Cibles d'exercice équivalentes à un besoin de mouvement (module:id -> ids acceptés en plus).
+const MOVEMENT_ALIASES = { 'genou:flessum': ['extension'] };
+
+// Testings myotomaux (signe neurologique, pas une cible d'exercice) : jamais transformés en besoin.
+const MYOTOMAL_FIELDS = new Set(['cervical_musculaire.testing', 'lombaire_neuro.mmt']);
+
 // ---------------------------------------------------------------------------
 // Accès aux données
 // ---------------------------------------------------------------------------
@@ -83,11 +105,11 @@ export function referencePain(bilan) {
 
 class NeedSet {
   constructor() { this.map = new Map(); }
-  add(module, kind, id, severity, reason, side) {
-    const key = `${module}|${kind}|${id}`;
+  add(module, kind, id, severity, reason, side, field) {
+    const key = `${module}|${kind}|${field || ''}|${id}`;
     let n = this.map.get(key);
     if (!n) {
-      n = { module, kind, id, severity: 0, _reasons: [], _sides: new Set() };
+      n = { module, kind, id, field, severity: 0, _reasons: [], _sides: new Set() };
       this.map.set(key, n);
     }
     n.severity = Math.max(n.severity, severity);
@@ -101,6 +123,7 @@ class NeedSet {
       const reasons = n._reasons.slice().sort((a, b) => b.severity - a.severity).slice(0, MAX_REASONS_PER_NEED);
       const need = { module: n.module, kind: n.kind, id: n.id, severity: n.severity, reason: reasons.map(r => r.text).join(' ; ') };
       if (n._sides.size === 1 && (n._sides.has('g') || n._sides.has('d'))) need.side = n._sides.has('g') ? 'G' : 'D';
+      if (n.field) need.field = n.field; // champ rom, uniquement si l'id de mouvement est ambigu dans le module
       out.push(need);
     }
     return out.sort((a, b) => b.severity - a.severity);
@@ -119,18 +142,19 @@ function romNeeds(bilan, needs) {
       if (!v || typeof v !== 'object') continue;
       const suffix = field.shortLabel ? ` (${field.shortLabel})` : '';
       for (const mv of field.movements || []) {
+        const fq = AMBIGUOUS[module]?.has(mv.id) ? field.id : undefined;
         for (const [side, n] of sides(v[mv.id])) {
           if (!isNum(n)) continue;
           if (mv.better === 'lower') {
             // Flessum / déficit d'extension : en degrés, 0 = normal. Le recurvatum n'est pas un déficit de mobilité.
             if (mv.id === 'recurvatum' || n < 5) continue;
             const sev = n >= 20 ? 3 : n >= 10 ? 2 : 1;
-            needs.add(module, 'movement', mv.id, sev, `${mv.label}${sideTxt(side)} : ${deg(n)}${suffix}`, side);
+            needs.add(module, 'movement', mv.id, sev, `${mv.label}${sideTxt(side)} : ${deg(n)}${suffix}`, side, fq);
           } else if (isNum(mv.norm) && mv.norm > 0) {
             const pct = n / mv.norm;
             if (pct >= 0.75) continue;
             const sev = pct < 0.4 ? 3 : pct < 0.6 ? 2 : 1;
-            needs.add(module, 'movement', mv.id, sev, `${mv.label}${sideTxt(side)} limitée : ${deg(n)} / ${deg(mv.norm)}${suffix}`, side);
+            needs.add(module, 'movement', mv.id, sev, `${mv.label}${sideTxt(side)} limitée : ${deg(n)} / ${deg(mv.norm)}${suffix}`, side, fq);
           }
         }
       }
@@ -145,7 +169,7 @@ function mmtNeeds(bilan, needs) {
     if (!module) continue;
     const values = data[section.id] || {};
     for (const field of section.fields) {
-      if (field.type !== 'mmt') continue;
+      if (field.type !== 'mmt' || MYOTOMAL_FIELDS.has(`${section.id}.${field.id}`)) continue;
       const v = values[field.id];
       if (!v || typeof v !== 'object') continue;
       for (const mu of field.muscles || []) {
@@ -372,6 +396,8 @@ function otherMobilityStrengthNeeds(bilan, needs) {
  * Besoins de rééducation déduits des données saisies.
  * -> [{ module, kind: 'movement'|'muscle'|'function', id, severity: 1..3, reason, side? }]
  * `module` = id du module source, ou 'general' pour le tronc commun. `side` ('G'|'D') si le besoin est unilatéral.
+ * `field` = id du champ rom si l'id de mouvement est ambigu dans le module (coude / poignet).
+ * Les testings myotomaux (rachis cervical et lombaire) ne produisent pas de besoin (signe neurologique).
  */
 export function detectNeeds(bilan, ctx = {}) {
   if (!bilan || typeof bilan !== 'object') return [];
@@ -464,10 +490,27 @@ function adaptDosage(ex, profile, sideHint) {
 // Suggestion
 // ---------------------------------------------------------------------------
 
+/** Champs rom du module compatibles avec les mouvements ciblés par l'exercice (tous, sinon au moins un). */
+function exerciseRomFields(ex, module) {
+  const mv = ex.targets?.movements || [];
+  const fields = MODULE_ROM[module] || [];
+  const all = fields.filter(f => mv.every(id => f.ids.has(id)));
+  return (all.length ? all : fields.filter(f => mv.some(id => f.ids.has(id)))).map(f => f.fieldId);
+}
+
 function matchWeight(ex, need) {
   const t = ex.targets || {};
   const mods = ex.modules || [];
-  if (need.kind === 'movement') return (t.movements || []).includes(need.id) && mods.includes(need.module) ? 1 : 0;
+  if (need.kind === 'movement') {
+    if (!mods.includes(need.module)) return 0;
+    const ids = [need.id, ...(MOVEMENT_ALIASES[`${need.module}:${need.id}`] || [])];
+    if (!ids.some(id => (t.movements || []).includes(id))) return 0;
+    if (!need.field) return 1;
+    // L'exercice doit viser sans ambiguïté le même champ (ex. cible 'flexion' + 'deficit_ext' = coude) ;
+    // une cible ambiguë seule (« flexion » sans autre indice) n'est pas retenue, par prudence.
+    const f = exerciseRomFields(ex, need.module);
+    return f.length === 1 && f[0] === need.field ? 1 : 0;
+  }
   if (need.kind === 'muscle') return (t.muscles || []).includes(need.id) && mods.includes(need.module) ? 1 : 0;
   if (!(t.functions || []).includes(need.id)) return 0;
   if (need.module === 'general' || mods.includes(need.module) || mods.includes('general')) return 1;
@@ -475,7 +518,8 @@ function matchWeight(ex, need) {
 }
 
 /**
- * -> [{ exerciseId, score, reasons: string[], dosage }] trié par ordre de sélection.
+ * -> [{ exerciseId, score, reasons: string[], dosage, warnings?: string[] }] trié par ordre de sélection.
+ * warnings = contre-indications de l'exercice (texte libre de la bibliothèque), à montrer au praticien.
  */
 export function suggestExercises(bilan, ctx = {}, { max = 6 } = {}) {
   if (!bilan || typeof bilan !== 'object' || !Array.isArray(EXERCISES) || max <= 0) return [];
@@ -559,6 +603,10 @@ export function suggestExercises(bilan, ctx = {}, { max = 6 } = {}) {
     const sideHint = lateral.length && sidesSet.size === 1 && !sidesSet.has('x') ? [...sidesSet][0] : '';
     const { dosage, reduced } = adaptDosage(c.ex, profile, sideHint);
     if (reduced) reasons.push(`Dosage allégé (${profileReasons.join(', ')})`);
-    return { exerciseId: c.ex.id, score: Math.round(rawScore(c) * 10) / 10, reasons, dosage };
+    const out = { exerciseId: c.ex.id, score: Math.round(rawScore(c) * 10) / 10, reasons, dosage };
+    const ci = Array.isArray(c.ex.contraindications) ? c.ex.contraindications.filter(x => typeof x === 'string' && x.trim())
+      : typeof c.ex.contraindications === 'string' && c.ex.contraindications.trim() ? [c.ex.contraindications.trim()] : [];
+    if (ci.length) out.warnings = ci; // contre-indications pour le praticien (non imprimées)
+    return out;
   });
 }

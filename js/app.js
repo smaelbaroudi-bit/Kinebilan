@@ -4,6 +4,7 @@ import { renderPatients } from './ui/screens/patients.js';
 import { renderPatient } from './ui/screens/patient.js';
 import { renderSettings } from './ui/screens/settings.js';
 import { openBilanPdf } from './ui/screens/pdf.js';
+import { openProgrammePdf } from './ui/screens/programme-pdf-action.js';
 import { toast } from './ui/screens/common.js';
 import { getBilan } from './db.js';
 
@@ -16,6 +17,7 @@ function parseRoute() {
   if (parts.length === 0) return { name: 'patients' };
   if (parts[0] === 'patient' && parts[1]) return { name: 'patient', id: parts[1] };
   if (parts[0] === 'bilan' && parts[1]) return { name: 'bilan', id: parts[1] };
+  if (parts[0] === 'programme' && parts[1]) return { name: 'programme', id: parts[1] };
   if (parts[0] === 'reglages') return { name: 'settings' };
   return { name: 'notfound' };
 }
@@ -44,6 +46,25 @@ async function renderBilan(container, bilanId) {
   });
 }
 
+async function renderProgramme(container, bilanId) {
+  let mod;
+  try {
+    mod = await import('./ui/programme-editor.js');
+  } catch (err) {
+    console.error(err);
+    container.replaceChildren(h('div', { class: 'screen' },
+      h('div', { class: 'empty-state' },
+        h('p', {}, "Impossible de charger le programme d'exercices."),
+        h('a', { class: 'btn btn-primary', href: `#/bilan/${encodeURIComponent(bilanId)}` }, 'Retour au bilan'))));
+    return;
+  }
+  await mod.renderProgrammeEditor(container, {
+    bilanId,
+    onExit: () => { location.hash = `#/bilan/${encodeURIComponent(bilanId)}`; },
+    onPdf: id => openProgrammePdf(id || bilanId),
+  });
+}
+
 async function router() {
   const token = ++renderToken;
   // Close any sheet/dialog left open (e.g. browser back while a sheet is shown)
@@ -56,6 +77,7 @@ async function router() {
       case 'patients': await renderPatients(container); break;
       case 'patient': await renderPatient(container, route.id); break;
       case 'bilan': await renderBilan(container, route.id); break;
+      case 'programme': await renderProgramme(container, route.id); break;
       case 'settings': await renderSettings(container); break;
       default:
         container.append(h('div', { class: 'screen' }, h('div', { class: 'empty-state' },

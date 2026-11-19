@@ -4,6 +4,7 @@ import { getPatient, getBilans, saveBilan, deleteBilan, deletePatient } from '..
 import { topbar, toast, confirmDialog, openSheet, field } from './common.js';
 import { openPatientForm } from './patient-form.js';
 import { openBilanPdf } from './pdf.js';
+import { openProgrammePdf } from './programme-pdf-action.js';
 
 const SEXE = { F: 'Femme', M: 'Homme', autre: 'Autre' };
 const STATUS = { brouillon: 'Brouillon', termine: 'Terminé' };
@@ -41,12 +42,14 @@ export async function renderPatient(container, patientId) {
       info('Médecin prescripteur', patient.medecinPrescripteur),
       info('Notes', patient.notes)));
 
+  const nbEx = b => b.programme?.items?.length || 0;
   const bilanItem = b => h('li', { class: 'list-item bilan-item' },
     h('a', { class: 'list-item-main', href: `#/bilan/${encodeURIComponent(b.id)}` },
       h('span', { class: 'list-item-title' }, BILAN_TYPES[b.type] || b.type),
       h('span', { class: 'list-item-sub' }, formatDateFR(b.date),
         ' ', h('span', { class: `chip chip-sm ${b.status === 'termine' ? 'chip-success' : ''}` }, STATUS[b.status] || b.status),
-        b.modules?.length ? ` · ${b.modules.length} module${b.modules.length > 1 ? 's' : ''}` : '')),
+        b.modules?.length ? ` · ${b.modules.length} module${b.modules.length > 1 ? 's' : ''}` : '',
+        nbEx(b) ? ` · ${nbEx(b)} exercice${nbEx(b) > 1 ? 's' : ''}` : '')),
     h('button', { type: 'button', class: 'btn btn-ghost btn-icon', 'aria-label': 'Actions du bilan',
       onclick: () => bilanActions(b) }, '⋯'));
 
@@ -57,6 +60,8 @@ export async function renderPatient(container, patientId) {
     const content = h('div', { class: 'action-list' },
       act('Ouvrir', () => { location.hash = `#/bilan/${encodeURIComponent(b.id)}`; }, 'btn-primary'),
       act('Générer le PDF', () => openBilanPdf(b.id)),
+      nbEx(b) ? act(`Programme d'exercices (${nbEx(b)})`, () => { location.hash = `#/programme/${encodeURIComponent(b.id)}`; }) : null,
+      nbEx(b) ? act('PDF programme patient', () => openProgrammePdf(b.id)) : null,
       act('Dupliquer', async () => {
         const copy = await saveBilan({
           ...structuredClone(b), id: undefined, createdAt: undefined, date: todayISO(), status: 'brouillon',

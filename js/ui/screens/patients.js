@@ -1,8 +1,9 @@
 // Patients list screen (#/)
 import { h, ageFromBirthdate, formatDateFR } from '../../utils.js';
 import { getPatients, getAllBilans } from '../../db.js';
-import { backupStatus, exportBackup } from '../../backup.js';
+import { backupStatus } from '../../backup.js';
 import { topbar, toast } from './common.js';
+import { openBackupExport } from './settings.js';
 import { openPatientForm } from './patient-form.js';
 
 const norm = s => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -56,10 +57,11 @@ export async function renderPatients(container) {
     reminder = h('div', { class: 'banner banner-warning', role: 'note' },
       h('span', {}, backup.lastBackupAt
         ? `Dernière sauvegarde il y a ${backup.days} jours.`
-        : 'Aucune sauvegarde effectuée.', ' Vos données ne sont stockées que sur cet appareil.'),
+        : 'Aucune sauvegarde effectuée.',
+        ' Vos données ne sont stockées que sur cet appareil : exportez régulièrement une sauvegarde chiffrée.'),
       h('button', { type: 'button', class: 'btn btn-sm', onclick: async () => {
-        try { await exportBackup(); toast('Sauvegarde exportée', 'success'); reminder.remove(); }
-        catch (err) { if (err?.name !== 'AbortError') toast('Échec de la sauvegarde', 'error'); }
+        const r = await openBackupExport();
+        if (r) { toast('Sauvegarde chiffrée exportée', 'success'); reminder.remove(); }
       } }, 'Sauvegarder'));
   }
 

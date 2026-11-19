@@ -18,6 +18,7 @@ const PRECACHE = [
   './js/utils.js',
   './js/db.js',
   './js/backup.js',
+  './js/crypto.js',
   './js/ui/screens/common.js',
   './js/ui/screens/patients.js',
   './js/ui/screens/patient.js',
@@ -59,13 +60,15 @@ self.addEventListener('fetch', event => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Navigations: app shell
+  // Navigations to the app shell only (a navigation to another file, e.g. a PDF, must not replace index.html)
   if (req.mode === 'navigate') {
+    const scopePath = new URL(self.registration.scope).pathname;
+    if (url.pathname !== scopePath && url.pathname !== scopePath + 'index.html') return;
     event.respondWith((async () => {
       const cache = await caches.open(CACHE_NAME);
       const cached = (await cache.match('./index.html')) || (await cache.match('./'));
       const network = fetch(req).then(res => {
-        if (res.ok) cache.put('./index.html', res.clone());
+        if (res.ok && res.type === 'basic') cache.put('./index.html', res.clone());
         return res;
       }).catch(() => null);
       if (cached) { event.waitUntil(network); return cached; }

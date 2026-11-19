@@ -3,6 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- CSP : aucun script/style/connexion externe. 'unsafe-inline' (styles uniquement) : attributs style
+       posés par le code (h(..., { style: '...' })). pdfmake 0.2 fonctionne sans 'unsafe-eval' (testé). -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; media-src 'none'; object-src 'none'; frame-src blob:; base-uri 'self'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
   <title>KinéBilan</title>
   <meta name="description" content="Bilans kinésithérapiques sur mobile, 100 % hors ligne, avec export PDF.">
   <meta name="theme-color" content="#0f766e" media="(prefers-color-scheme: light)">

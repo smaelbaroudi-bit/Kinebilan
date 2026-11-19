@@ -1,7 +1,7 @@
 // Pure pdfmake document definition builder (no DOM, no pdfMake global) — testable under Node.
 import { formatDateFR, ageFromBirthdate, BILAN_TYPES } from '../utils.js';
 import {
-  COLORS, fmtNum, isFilled, isVisible, fieldKind, formatSimpleValue, formatSideTable, tableLayout,
+  COLORS, fmtNum, toNumber, readable, isFilled, isVisible, fieldKind, formatSimpleValue, formatSideTable, tableLayout,
 } from './format.js';
 
 const PAGE_MARGINS = [46, 42, 46, 58];
@@ -362,6 +362,133 @@ function signatureBlock(bilan, settings) {
   };
 }
 
+// ---------- closing order & synthesis ----------
+
+const EVOLUTION_RANK = 5;
+/** 0 = examination section; >0 = closing section rank (BDK order). */
+function closingRank(section) {
+  const id = String(section.id || '').toLowerCase();
+  if (/conclusion|message|synthese|courrier/.test(id)) return 6;
+  if (/diagnostic_kine|diagnostic$|^diagnostic/.test(id) && !/medical/.test(id)) return 1;
+  if (/objectif/.test(id)) return 2;
+  if (/plan_trait|traitement|seance/.test(id)) return 3;
+  if (section.position === 'end') return 4;
+  return 0;
+}
+
+function textOf(v) {
+  return typeof v === 'string' ? v.trim() : '';
+}
+
+function truncate(s, max) {
+  s = s.replace(/\s+/g, ' ').trim();
+  if (s.length <= max) return s;
+  const cut = s.slice(0, max);
+  const sp = cut.lastIndexOf(' ');
+  return (sp > max * 0.7 ? cut.slice(0, sp) : cut).replace(/[\s,;:.]+$/, '') + ' …';
+}
+
+/** Compact page-1 summary for the prescriber / médecin-conseil. */
+function synthesisBox(sections, data, ctx, deps) {
+  const rows = [];
+  const visible = (section) => (section.fields || []).filter(f => {
+    const vals = data[section.id] || {};
+    try { return f && f.id && isVisible(f, vals) && isFilled(f, vals[f.id]); } catch { return false; }
+  });
+
+  // Diagnostic médical (prescription or anamnèse).
+  const DIAG_MED = /diag[a-z_ ]*m[ée]dical|pathologie/i;
+  let diagMed = '';
+  for (const s of sections) {
+    if (!s || closingRank(s)) continue;
+    const f = visible(s).find(f => DIAG_MED.test(f.id) || DIAG_MED.test(f.label || ''));
+    if (f) { diagMed = readableValue(f, data[s.id][f.id], ctx, deps); break; }
+  }
+  if (diagMed) rows.push(['Diagnostic médical', { text: truncate(diagMed, 220) }]);
+
+  // Current pain (EVA) and questionnaire scores.
+  const evas = [], scores = [];
+  for (const s of sections) {
+    if (!s) continue;
+    for (const f of visible(s)) {
+      const v = data[s.id][f.id];
+      if (f.type === 'eva') evas.push({ text: [`${f.label || 'EVA'} `, { text: `${fmtNum(toNumber(v), 1)}/${typeof f.max === 'number' ? f.max : 10}`, bold: true }] });
+      if (f.type === 'questionnaire') {
+        const sc = deps.SCALES && deps.SCALES[f.scale];
+        if (!sc) continue;
+        let r = null;
+        try { r = sc.compute(v.answers || {}, ctx); } catch { r = null; }
+        if (!r || typeof r.score !== 'number') continue;
+        const val = r.unit === '%' ? `${fmtNum(r.score, 1)} %`
+          : (typeof r.max === 'number' ? `${fmtNum(r.score, 1)}/${fmtNum(r.max)}` : fmtNum(r.score, 1));
+        scores.push({ text: [
+          `${sc.shortTitle || sc.title || f.label} `, { text: val, bold: true },
+          r.interpretation ? { text: ` — ${r.interpretation}`, italics: true } : '',
+          r.complete === false ? { text: ' (incomplet)', color: COLORS.muted, fontSize: 8 } : '',
+        ] });
+      }
+    }
+  }
+  if (evas.length) rows.push(['Douleur (EVA)', { stack: evas.slice(0, 4) }]);
+  if (scores.length) rows.push(['Scores', { stack: scores.slice(0, 6) }]);
+
+  // Diagnostic kinésithérapique (truncated).
+  const diagSec = sections.find(s => s && closingRank(s) === 1);
+  if (diagSec) {
+    const parts = visible(diagSec).map(f => readableValue(f, data[diagSec.id][f.id], ctx, deps)).filter(Boolean);
+    if (parts.length) rows.push(['Diagnostic kinésithérapique', { text: truncate(parts.join(' — '), 400) }]);
+  }
+
+  // Number / frequency of sessions proposed (plan de traitement, else prescription).
+  const SEANCES = /s[ée]ance/i, FREQ = /fr[ée]quence|rythme/i;
+  const plan = sections.filter(s => s && closingRank(s) === 3);
+  const presc = sections.filter(s => s && /prescription/.test(s.id || ''));
+  let nb = '', freq = '';
+  for (const s of [...plan, ...presc]) {
+    for (const f of visible(s)) {
+      const lbl = `${f.id} ${f.label || ''}`;
+      if (!nb && SEANCES.test(lbl) && ['number', 'measure', 'text', 'select', 'radio'].includes(f.type) && !FREQ.test(lbl)) nb = readableValue(f, data[s.id][f.id], ctx, deps);
+      if (!freq && plan.includes(s) && FREQ.test(lbl)) freq = readableValue(f, data[s.id][f.id], ctx, deps);
+    }
+    if (nb) break;
+  }
+  if (nb || freq) rows.push(['Séances proposées', { text: [nb ? { text: nb, bold: true } : '', nb && freq ? '  ·  ' : '', freq] }]);
+
+  if (!rows.length) return null;
+  const width = CONTENT_W - 24;
+  return {
+    table: { widths: ['*'], body: [[{ stack: [
+      { text: 'SYNTHÈSE', fontSize: 8.5, bold: true, color: COLORS.accent, characterSpacing: 0.6, margin: [0, 0, 0, 2] },
+      grid(rows.map(([l, v]) => gridRow(l, v)), width),
+    ] }]] },
+    layout: {
+      hLineWidth: () => 0.6, vLineWidth: () => 0.6, hLineColor: () => COLORS.rule, vLineColor: () => COLORS.rule,
+      fillColor: () => '#f7f9f9',
+      paddingLeft: () => 12, paddingRight: () => 12, paddingTop: () => 7, paddingBottom: () => 6,
+    },
+    unbreakable: true,
+    margin: [0, 2, 0, 6],
+  };
+}
+
+function readableValue(field, value, ctx, deps) {
+  try {
+    const node = formatSimpleValue(field, value, ctx, deps.SCALES);
+    return flattenText(node);
+  } catch { return ''; }
+}
+
+function flattenText(node) {
+  if (node == null) return '';
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (Array.isArray(node)) return node.map(flattenText).join('');
+  if (node.text !== undefined) return flattenText(node.text);
+  if (node.stack) return node.stack.map(flattenText).join(' ');
+  if (node.ul) return node.ul.map(flattenText).join(', ');
+  if (node.columns) return node.columns.map(flattenText).join(' ');
+  return '';
+}
+
 // ---------- main ----------
 
 /**
@@ -387,23 +514,36 @@ export function buildDocDefinition({ bilan, patient, previousBilans = [], settin
   }
 
   const content = [...headerBlock(bilan, settings), patientBox(bilan, patient, prescriptionRows || [])];
-  const evo = evolutionSection(bilan, patient, previousBilans, deps);
-  let evoDone = !evo.length;
+  const synth = synthesisBox(sections, data, ctx, deps);
+  if (synth) content.push(synth);
 
-  for (const section of sections) {
-    if (!section || !section.id) continue;
-    if (section === prescription && prescriptionRows) continue;
+  // BDK order: bilan (anamnèse, évaluation…) -> diagnostic kiné -> objectifs -> plan de traitement
+  // -> évolution -> conclusion / message au prescripteur.
+  const body = [], closing = [];
+  sections.forEach((section, i) => {
+    if (!section || !section.id) return;
+    if (section === prescription && prescriptionRows) return;
+    const rank = closingRank(section);
+    if (rank) closing.push({ section, rank, i }); else body.push(section);
+  });
+  closing.sort((x, y) => x.rank - y.rank || x.i - y.i);
+
+  const pushSection = (section) => {
     const hl = HIGHLIGHT_IDS.has(section.id) || HIGHLIGHT_RE.test(section.id);
-    // Evolution goes after the examination, before the closing sections (diagnostic, objectifs, conclusion…).
-    if (!evoDone && (hl || section.position === 'end')) { content.push(...evo); evoDone = true; }
     const innerW = hl ? CONTENT_W - 22.5 : CONTENT_W;
     const blocks = sectionBlocks(section, data[section.id] || {}, ctx, deps, innerW);
-    if (!blocks.length) continue;
+    if (!blocks.length) return;
     const title = sectionTitle(section.title || section.id, CONTENT_W);
     if (hl) content.push(title, highlightBox(blocks));
     else content.push(title, ...blocks);
+  };
+  body.forEach(pushSection);
+  const evo = evolutionSection(bilan, patient, previousBilans, deps);
+  let evoDone = !evo.length;
+  for (const { section, rank } of closing) {
+    if (!evoDone && rank > EVOLUTION_RANK) { content.push(...evo); evoDone = true; }
+    pushSection(section);
   }
-
   if (!evoDone) content.push(...evo);
 
   content.push(signatureBlock(bilan, settings));

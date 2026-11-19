@@ -26,3 +26,4 @@
 | 19/11/2026 | Règle de douleur sur la fiche d'exercices | Cahier initial : ≤ 3/10, disparue dans l'heure. Expert métier : modèle de surveillance de la douleur, ≤ 5/10, disparue le lendemain | Règle de l'expert métier, imprimée une seule fois dans l'encadré de sécurité |
 | 19/11/2026 | Nombre d'exercices suggérés | IA : 8. Expert métier : 3 à 6 pour l'adhésion | 6 par défaut, le praticien peut en ajouter |
 | 19/11/2026 | Recommandations de trame BDK (synthèse autonome p.1, bilan final structuré, n° sécu/médecin traitant, accès direct, STarT Back, Romberg…) | Expert métier | Planifiées en phase 6, après intégration |
+| 19/11/2026 | Fiche de synthèse HAS 2013 (épaule) fournie par l'utilisateur, jugée peu claire | Utilisateur : « à améliorer +++ » | Reprendre son contenu (traitement effectué, évolution inattendue, douleur contrôlée, AVQ, projet thérapeutique) dans une présentation redessinée ; page 1 = fiche de synthèse autonome + export « synthèse seule » |

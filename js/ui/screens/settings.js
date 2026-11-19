@@ -1,12 +1,20 @@
 // Settings screen (#/reglages): cabinet, logo, signature, backup, privacy, wipe
 import { h, debounce, formatDateFR } from '../../utils.js';
 import { getSettings, saveSettings, clearAll, importAll } from '../../db.js';
-import { exportBackup, pickBackupFile, readBackupFile, backupStatus } from '../../backup.js';
-import { topbar, toast, confirmDialog, field, readFileAsDataURL } from './common.js';
+import { exportBackup, pickBackupFile, openBackupFile, unlockBackup, backupStatus, MIN_PASSWORD_LENGTH } from '../../backup.js';
+import { passwordStrength } from '../../crypto.js';
+import { topbar, toast, confirmDialog, field, readFileAsDataURL, openSheet } from './common.js';
 
 const MAX_LOGO = 400;
+const MAX_LOGO_FILE = 15 * 1024 * 1024;
 
 async function resizeImage(file, max = MAX_LOGO) {
+  // Raster images only (SVG excluded); the result is always re-encoded as a small PNG via a canvas.
+  // (Some Android pickers give an empty type: decoding below decides.)
+  if (file.type && (!file.type.startsWith('image/') || file.type.includes('svg'))) {
+    throw new Error('Format non pris en charge : choisissez une image PNG, JPEG ou WebP.');
+  }
+  if (file.size > MAX_LOGO_FILE) throw new Error('Image trop volumineuse (15 Mo maximum).');
   const src = await readFileAsDataURL(file);
   const img = await new Promise((resolve, reject) => {
     const i = new Image();
@@ -21,6 +29,126 @@ async function resizeImage(file, max = MAX_LOGO) {
   canvas.width = w; canvas.height = hgt;
   canvas.getContext('2d').drawImage(img, 0, 0, w, hgt);
   return canvas.toDataURL('image/png');
+}
+
+// ---------- encrypted backup: password sheets ----------
+
+const pwInput = (attrs = {}) => h('input', { class: 'input', type: 'password', autocomplete: 'new-password',
+  autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', ...attrs });
+
+function showToggle(inputs) {
+  const cb = h('input', { type: 'checkbox', onchange: e => inputs.forEach(i => { i.type = e.target.checked ? 'text' : 'password'; }) });
+  return h('label', { class: 'choice' }, cb, h('span', {}, 'Afficher le mot de passe'));
+}
+
+function errorLine() {
+  const el = h('p', { class: 'form-hint', role: 'alert' });
+  el.style.color = 'var(--color-danger)';
+  return el;
+}
+
+/**
+ * Asks for a password (twice) then exports an encrypted backup.
+ * -> Promise<{ method, count } | null>  (null if cancelled)
+ */
+export function openBackupExport() {
+  return new Promise(resolve => {
+    let result = null;
+    const pw1 = pwInput({ name: 'backup-password' });
+    const pw2 = pwInput({ name: 'backup-password-confirm' });
+    const meter = h('meter', { min: 0, max: 4, low: 2, high: 3, optimum: 4, value: 0, 'aria-hidden': 'true' });
+    meter.style.width = '100%';
+    const strengthText = h('span', { 'aria-live': 'polite' });
+    const error = errorLine();
+    const submit = h('button', { type: 'submit', class: 'btn btn-primary' }, 'Chiffrer et exporter');
+    const refresh = () => {
+      const { score, label } = passwordStrength(pw1.value);
+      meter.value = score;
+      strengthText.textContent = label
+        ? `Robustesse : ${label}`
+        : `${MIN_PASSWORD_LENGTH} caractères minimum. Une phrase de plusieurs mots est idéale.`;
+      error.textContent = '';
+    };
+    pw1.addEventListener('input', refresh);
+    pw2.addEventListener('input', () => { error.textContent = ''; });
+    refresh();
+
+    const form = h('form', { class: 'form', novalidate: true, onsubmit: async e => {
+      e.preventDefault();
+      if (pw1.value.length < MIN_PASSWORD_LENGTH) {
+        error.textContent = `Le mot de passe doit contenir au moins ${MIN_PASSWORD_LENGTH} caractères.`;
+        pw1.focus();
+        return;
+      }
+      if (pw1.value !== pw2.value) { error.textContent = 'Les deux mots de passe ne correspondent pas.'; pw2.focus(); return; }
+      submit.disabled = true;
+      submit.textContent = 'Chiffrement…';
+      try {
+        result = await exportBackup({ password: pw1.value });
+        sheet.close();
+      } catch (err) {
+        submit.disabled = false;
+        submit.textContent = 'Chiffrer et exporter';
+        if (err?.name === 'AbortError') return; // share sheet dismissed: keep the form open
+        console.error(err);
+        error.textContent = err?.message ? `Échec de la sauvegarde : ${err.message}` : 'Échec de la sauvegarde.';
+      }
+    } },
+      h('div', { class: 'banner banner-warning', role: 'note' },
+        h('span', {}, h('strong', {}, 'Sans ce mot de passe, la sauvegarde est définitivement illisible ; conservez-le en lieu sûr.'),
+          ' Il n’est enregistré nulle part et ne peut pas être récupéré.')),
+      field('Mot de passe de la sauvegarde', pw1, h('span', {}, meter, h('br'), strengthText)),
+      field('Confirmer le mot de passe', pw2),
+      showToggle([pw1, pw2]),
+      error,
+      h('p', { class: 'form-hint' }, 'Le fichier contient toutes vos fiches patients, bilans et réglages, chiffrés (AES-256). ' +
+        'Pour transférer vos données sur un autre téléphone, restaurez ce fichier sur celui-ci avec le même mot de passe.'),
+      h('div', { class: 'form-actions' },
+        h('button', { type: 'button', class: 'btn btn-ghost', onclick: () => sheet.close() }, 'Annuler'),
+        submit));
+    const sheet = openSheet('Sauvegarde chiffrée', form, { onClose: () => { pw1.value = pw2.value = ''; resolve(result); } });
+    setTimeout(() => pw1.focus(), 300);
+  });
+}
+
+/** Asks the password of an encrypted backup (retry allowed) -> Promise<dump|null> */
+function unlockBackupSheet(envelope) {
+  return new Promise(resolve => {
+    let dump = null;
+    const pw = pwInput({ name: 'backup-unlock', autocomplete: 'current-password' });
+    const error = errorLine();
+    const submit = h('button', { type: 'submit', class: 'btn btn-primary' }, 'Déchiffrer');
+    pw.addEventListener('input', () => { error.textContent = ''; });
+    const form = h('form', { class: 'form', novalidate: true, onsubmit: async e => {
+      e.preventDefault();
+      if (!pw.value) { pw.focus(); return; }
+      submit.disabled = true;
+      submit.textContent = 'Déchiffrement…';
+      try {
+        dump = await unlockBackup(envelope, pw.value);
+        sheet.close();
+      } catch (err) {
+        submit.disabled = false;
+        submit.textContent = 'Déchiffrer';
+        if (err?.message === 'MOT_DE_PASSE') {
+          error.textContent = 'Mot de passe incorrect. Vérifiez la saisie (majuscules, accents) et réessayez.';
+          pw.select();
+        } else {
+          console.error(err);
+          error.textContent = err?.message || 'Sauvegarde illisible.';
+        }
+      }
+    } },
+      h('p', {}, 'Cette sauvegarde est chiffrée. Saisissez le mot de passe choisi lors de son export.'),
+      field('Mot de passe', pw),
+      showToggle([pw]),
+      error,
+      h('div', { class: 'form-actions' },
+        h('button', { type: 'button', class: 'btn btn-ghost', onclick: () => sheet.close() }, 'Annuler'),
+        submit));
+    const sheet = openSheet('Restaurer une sauvegarde', form, { onClose: () => { pw.value = ''; resolve(dump); } });
+    setTimeout(() => pw.focus(), 300);
+  });
 }
 
 const FIELDS = [
@@ -105,29 +233,35 @@ export async function renderSettings(container) {
   refreshBackupInfo();
 
   const doExport = async () => {
-    try {
-      const r = await exportBackup();
-      toast(`Sauvegarde exportée (${r.count.patients} patients, ${r.count.bilans} bilans)`, 'success');
-      refreshBackupInfo();
-    } catch (err) {
-      if (err?.name === 'AbortError') return;
-      console.error(err);
-      toast('Échec de la sauvegarde', 'error');
-    }
+    const r = await openBackupExport();
+    if (!r) return;
+    toast(`Sauvegarde chiffrée exportée (${r.count.patients} patients, ${r.count.bilans} bilans)`, 'success');
+    refreshBackupInfo();
   };
 
   const doImport = async () => {
     const file = await pickBackupFile();
     if (!file) return;
     try {
-      const dump = await readBackupFile(file);
+      const opened = await openBackupFile(file);
+      const dump = opened.encrypted ? await unlockBackupSheet(opened.envelope) : opened.dump;
+      if (!dump) return;
+      const plainWarning = opened.encrypted ? '' :
+        ' Attention : ce fichier est une ancienne sauvegarde NON chiffrée. Après la restauration, supprimez-le ' +
+        '(et ses copies : e-mails, cloud, téléchargements) puis exportez une nouvelle sauvegarde chiffrée.';
+      const rejected = dump.rejected ? ` ${dump.rejected} élément(s) invalide(s) seront ignorés.` : '';
       const ok = await confirmDialog(
         `Restaurer ${dump.patients.length} patient(s) et ${dump.bilans.length} bilan(s) du ${formatDateFR(dump.exportedAt) || '?'} ? ` +
-        'Les données seront fusionnées avec celles de cet appareil (la version la plus récente de chaque fiche est conservée).',
+        'Les données seront fusionnées avec celles de cet appareil (la version la plus récente de chaque fiche est conservée).' +
+        rejected + plainWarning,
         { title: 'Restaurer une sauvegarde', okLabel: 'Restaurer' });
       if (!ok) return;
       const r = await importAll(dump, { merge: true });
       toast(`Restauration terminée : ${r.patients} patient(s), ${r.bilans} bilan(s) importés`, 'success');
+      if (!opened.encrypted) {
+        toast('Pensez à supprimer l’ancien fichier de sauvegarde non chiffré et à exporter une sauvegarde chiffrée.',
+          'warning', { duration: 10000 });
+      }
       window.dispatchEvent(new HashChangeEvent('hashchange'));
     } catch (err) {
       console.error(err);
@@ -175,6 +309,8 @@ export async function renderSettings(container) {
       h('section', { class: 'card' },
         h('h2', { class: 'card-title' }, 'Sauvegarde et restauration'),
         backupInfo,
+        h('p', { class: 'muted small' }, 'La sauvegarde est un fichier chiffré par un mot de passe que vous choisissez. ' +
+          'Elle sert aussi à transférer vos données vers un autre téléphone : export ici, puis « Restaurer » sur l’autre appareil.'),
         h('div', { class: 'row-actions' },
           h('button', { type: 'button', class: 'btn btn-primary', onclick: doExport }, 'Exporter une sauvegarde'),
           h('button', { type: 'button', class: 'btn', onclick: doImport }, 'Restaurer un fichier'))),
@@ -182,10 +318,16 @@ export async function renderSettings(container) {
       h('section', { class: 'card card-note' },
         h('h2', { class: 'card-title' }, 'Confidentialité'),
         h('p', {}, 'Les données de vos patients sont stockées uniquement sur cet appareil, dans le navigateur. ' +
-          'Aucune donnée n’est envoyée sur Internet.'),
-        h('p', {}, 'Vous êtes responsable de leur sauvegarde régulière (export du fichier vers un support sécurisé) ' +
-          'et de la protection de l’appareil (code de verrouillage). La suppression de l’application ou des ' +
-          'données du navigateur efface définitivement les bilans non sauvegardés.'),
+          'Aucune donnée n’est envoyée sur Internet : pas de serveur, pas de compte, pas de synchronisation.'),
+        h('p', {}, 'Chaque téléphone (iPhone ou Android) possède ses propres données. Pour les transférer d’un appareil ' +
+          'à l’autre : exportez une sauvegarde chiffrée sur le premier, puis restaurez-la sur le second avec le même mot de passe.'),
+        h('p', {}, 'Protégez l’appareil par un code de verrouillage et sauvegardez régulièrement. La suppression de ' +
+          'l’application ou des données du navigateur efface définitivement les bilans non sauvegardés.'),
+        h('p', {}, 'En tant que responsable du traitement (RGPD), vous devez informer vos patients de l’enregistrement de ' +
+          'leurs données, fixer et respecter une durée de conservation, et répondre aux demandes d’effacement ' +
+          '(la suppression d’un patient efface aussi tous ses bilans).'),
+        h('p', {}, 'Les PDF générés contiennent des données de santé : pour les transmettre, privilégiez une messagerie ' +
+          'sécurisée de santé (MSSanté) plutôt qu’un e-mail classique ou une messagerie grand public.'),
         h('p', { class: 'muted small' }, 'Installation : sur iPhone, Safari → Partager → « Sur l’écran d’accueil » ; ' +
           'sur Android, Chrome → menu → « Installer l’application ».')),
 

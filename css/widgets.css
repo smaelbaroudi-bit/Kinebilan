@@ -1,0 +1,212 @@
+/* KinéBilan — widgets (body chart .bc-*, signature pad .sig-*) */
+
+/* ---------- Body chart ---------- */
+.bc {
+  --bc-body-fill: var(--color-surface, #ffffff);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3, 12px);
+  color: var(--color-text, #1f2933);
+}
+
+.bc-toolbar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2, 8px);
+}
+@media (min-width: 560px) {
+  .bc-toolbar { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+.bc-kind,
+.bc-action {
+  min-height: var(--tap, 44px);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2, 8px);
+  padding: 0 var(--space-3, 12px);
+  border: 1px solid var(--color-border, #d5dbe1);
+  border-radius: var(--radius, 10px);
+  background: var(--color-surface, #ffffff);
+  color: var(--color-text, #1f2933);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.bc-kind[aria-pressed="true"] {
+  border-color: var(--color-primary, #1f6feb);
+  box-shadow: inset 0 0 0 1px var(--color-primary, #1f6feb);
+  background: color-mix(in srgb, var(--color-primary, #1f6feb) 10%, var(--color-surface, #ffffff));
+  font-weight: 600;
+}
+.bc-kind:focus-visible,
+.bc-action:focus-visible,
+.bc-intensity-select:focus-visible,
+.sig-btn:focus-visible {
+  outline: 2px solid var(--color-primary, #1f6feb);
+  outline-offset: 2px;
+}
+.bc-icon { flex: none; }
+
+.bc-intensity {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3, 12px);
+  font-size: 15px;
+}
+.bc-intensity[hidden] { display: none; }
+.bc-intensity-select {
+  min-height: var(--tap, 44px);
+  min-width: 88px;
+  padding: 0 var(--space-2, 8px);
+  border: 1px solid var(--color-border, #d5dbe1);
+  border-radius: var(--radius, 10px);
+  background: var(--color-surface, #ffffff);
+  color: var(--color-text, #1f2933);
+  font-size: 16px; /* no iOS zoom */
+}
+
+.bc-views {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2, 8px);
+}
+.bc-view {
+  margin: 0;
+  padding: var(--space-1, 4px);
+  border: 1px solid var(--color-border, #d5dbe1);
+  border-radius: var(--radius, 10px);
+  background: var(--color-bg, #f6f7f9);
+  min-width: 0;
+}
+.bc-view-title {
+  text-align: center;
+  font-weight: 600;
+  font-size: 15px;
+  padding: var(--space-1, 4px) 0;
+}
+.bc-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 70vh;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  cursor: crosshair;
+}
+.bc-body { color: var(--color-text, #1f2933); }
+.bc-body > path:not(:first-child):not(:nth-child(2)),
+.bc-body > line { opacity: 0.45; }
+.bc-side {
+  font: 700 14px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  fill: var(--color-muted, #6b7280);
+}
+.bc-mark { cursor: pointer; }
+.bc-mark text { pointer-events: none; }
+
+.bc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2, 8px);
+}
+.bc-count {
+  flex: 1 1 100%;
+  color: var(--color-muted, #6b7280);
+  font-size: 14px;
+}
+.bc-actions .bc-action { flex: 1 1 0; white-space: nowrap; }
+.bc-action:disabled { opacity: 0.45; cursor: default; }
+.bc-danger { color: var(--color-danger, #c62828); }
+
+.bc-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2, 8px) var(--space-4, 16px);
+  font-size: 14px;
+}
+.bc-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.bc-legend .bc-legend-hint {
+  flex-basis: 100%;
+  color: var(--color-muted, #6b7280);
+  font-size: 13px;
+}
+
+/* ---------- Signature pad ---------- */
+.sig {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2, 8px);
+}
+.sig-area {
+  position: relative;
+  height: 180px;
+  border: 1px dashed var(--color-border, #c3cad2);
+  border-radius: var(--radius, 10px);
+  background: #ffffff; /* paper: ink stays readable in dark mode */
+  overflow: hidden;
+}
+.sig-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none; /* drawing must not scroll the page */
+  cursor: crosshair;
+}
+.sig-placeholder {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  transform: translate(-50%, -50%);
+  color: #9aa3ad;
+  font-size: 15px;
+  pointer-events: none;
+}
+.sig-placeholder[hidden] { display: none; }
+.sig-line {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: 34px;
+  border-bottom: 1px solid #d0d5db;
+  pointer-events: none;
+}
+.sig-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2, 8px);
+}
+.sig-btn {
+  min-height: var(--tap, 44px);
+  padding: 0 var(--space-4, 16px);
+  border: 1px solid var(--color-border, #d5dbe1);
+  border-radius: var(--radius, 10px);
+  background: var(--color-surface, #ffffff);
+  color: var(--color-text, #1f2933);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+.sig-primary {
+  background: var(--color-primary, #1f6feb);
+  border-color: var(--color-primary, #1f6feb);
+  color: #ffffff;
+  font-weight: 600;
+}
+.sig-btn:disabled { opacity: 0.45; cursor: default; }
+.sig-status {
+  margin: 0;
+  min-height: 1.2em;
+  font-size: 14px;
+  color: var(--color-muted, #6b7280);
+}

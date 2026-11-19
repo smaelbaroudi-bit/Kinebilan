@@ -1,0 +1,94 @@
+import { opts } from '../helpers.js';
+
+const ROM = [
+  { id: 'flexion', label: 'Antépulsion (flexion)', norm: 180 },
+  { id: 'extension', label: 'Rétropulsion (extension)', norm: 60 },
+  { id: 'abduction', label: 'Abduction', norm: 180 },
+  { id: 're1', label: 'Rotation externe coude au corps (RE1)', norm: 60 },
+  { id: 're2', label: 'Rotation externe à 90° d\'abduction (RE2)', norm: 90 },
+  { id: 'ri2', label: 'Rotation interne à 90° d\'abduction (RI2)', norm: 70 },
+];
+
+const RI_LEVELS = opts([
+  ['', '—'], ['cuisse', 'Face latérale de la cuisse'], ['fesse', 'Fesse'], ['sacrum', 'Sacrum'],
+  ['l5', 'L5'], ['l3', 'L3'], ['t12', 'T12'], ['t7', 'T7 (pointe de l\'omoplate)'],
+]);
+
+export default {
+  id: 'epaule',
+  title: 'Épaule',
+  category: 'Musculo-squelettique',
+  sections: [
+    {
+      id: 'epaule_amplitudes',
+      title: 'Épaule — Amplitudes',
+      fields: [
+        { id: 'actives', type: 'rom', label: 'Amplitudes actives', shortLabel: 'actif', bilateral: true, movements: ROM },
+        { id: 'passives', type: 'rom', label: 'Amplitudes passives', shortLabel: 'passif', bilateral: true, movements: ROM },
+        { id: 'ri_main_dos_g', type: 'select', label: 'Rotation interne main-dos G (niveau atteint)', options: RI_LEVELS },
+        { id: 'ri_main_dos_d', type: 'select', label: 'Rotation interne main-dos D (niveau atteint)', options: RI_LEVELS },
+        { id: 'arc_douloureux', type: 'bool', label: 'Arc douloureux (60–120° d\'abduction)' },
+        { id: 'rythme', type: 'textarea', label: 'Rythme scapulo-huméral, dyskinésie scapulaire', rows: 2 },
+      ],
+    },
+    {
+      id: 'epaule_musculaire',
+      title: 'Épaule — Bilan musculaire',
+      fields: [
+        { id: 'testing', type: 'mmt', label: 'Testing musculaire', bilateral: true, muscles: [
+          { id: 'deltoide_ant', label: 'Deltoïde antérieur' },
+          { id: 'deltoide_moy', label: 'Deltoïde moyen' },
+          { id: 'supra', label: 'Supra-épineux' },
+          { id: 'infra', label: 'Infra-épineux / petit rond' },
+          { id: 'subscap', label: 'Subscapulaire' },
+          { id: 'dentele', label: 'Dentelé antérieur' },
+          { id: 'trapeze_moy', label: 'Trapèze moyen' },
+          { id: 'trapeze_inf', label: 'Trapèze inférieur' },
+          { id: 'biceps', label: 'Biceps brachial' },
+        ] },
+      ],
+    },
+    {
+      id: 'epaule_tests',
+      title: 'Épaule — Tests spécifiques',
+      fields: [
+        { id: 'conflit', type: 'tests', label: 'Conflit sous-acromial', bilateral: true, tests: [
+          { id: 'neer', label: 'Neer', help: 'Élévation passive en rotation interne, scapula stabilisée : douleur antéro-supérieure.' },
+          { id: 'hawkins', label: 'Hawkins-Kennedy', help: 'Flexion 90°, coude fléchi, rotation interne forcée : douleur.' },
+          { id: 'yocum', label: 'Yocum', help: 'Main sur l\'épaule controlatérale, élévation du coude contre résistance.' },
+        ] },
+        { id: 'coiffe', type: 'tests', label: 'Coiffe des rotateurs', bilateral: true, tests: [
+          { id: 'jobe', label: 'Jobe', help: 'Abduction 90° dans le plan de la scapula, rotation interne, contre résistance : douleur et/ou faiblesse (supra-épineux).' },
+          { id: 'empty_can', label: 'Empty can / full can', help: 'Variante du Jobe ; full can (pouce vers le haut) moins douloureux.' },
+          { id: 'patte', label: 'Patte', help: 'Rotation externe contre résistance à 90° d\'abduction (infra-épineux).' },
+          { id: 're_lag', label: 'Lag sign en rotation externe', help: 'Incapacité à maintenir la RE passive : rupture postéro-supérieure.' },
+          { id: 'drop_arm', label: 'Drop arm', help: 'Chute du bras lors de la descente depuis 90° d\'abduction.' },
+          { id: 'lift_off', label: 'Lift-off (Gerber)', help: 'Décoller la main du dos (subscapulaire).' },
+          { id: 'belly_press', label: 'Belly press', help: 'Pression de la main sur l\'abdomen, coude en avant (subscapulaire).' },
+          { id: 'clairon', label: 'Signe du clairon', help: 'Abduction compensatrice pour porter la main à la bouche (petit rond / infra-épineux).' },
+        ] },
+        { id: 'instabilite', type: 'tests', label: 'Instabilité et labrum', bilateral: true, tests: [
+          { id: 'apprehension', label: 'Appréhension (armé du bras)', help: 'Abduction-RE : appréhension d\'une luxation antérieure.' },
+          { id: 'relocation', label: 'Relocation', help: 'Disparition de l\'appréhension par poussée postérieure sur la tête humérale.' },
+          { id: 'sulcus', label: 'Sulcus sign', help: 'Traction axiale : sillon sous-acromial (laxité inférieure).' },
+          { id: 'tiroir_ant', label: 'Tiroir antérieur / postérieur' },
+          { id: 'obrien', label: 'O\'Brien (SLAP)' },
+        ] },
+        { id: 'autres', type: 'tests', label: 'Acromio-claviculaire et biceps', bilateral: true, tests: [
+          { id: 'cross_arm', label: 'Cross-arm (adduction horizontale)', help: 'Douleur acromio-claviculaire.' },
+          { id: 'palm_up', label: 'Palm-up test (Speed)', help: 'Flexion contre résistance, avant-bras en supination : douleur de la longue portion du biceps.' },
+          { id: 'yergason', label: 'Yergason' },
+        ] },
+      ],
+    },
+    {
+      id: 'epaule_scores',
+      title: 'Épaule — Scores fonctionnels',
+      fields: [
+        { id: 'cote', type: 'radio', label: 'Côté évalué', options: opts([['g', 'Gauche'], ['d', 'Droit']]) },
+        { id: 'quickdash', type: 'questionnaire', label: 'QuickDASH', scale: 'quickdash' },
+        { id: 'constant', type: 'questionnaire', label: 'Score de Constant-Murley', scale: 'constant' },
+      ],
+    },
+  ],
+};

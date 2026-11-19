@@ -134,6 +134,23 @@ function patientBox(bilan, patient, prescriptionRows) {
 
 // ---------- sections ----------
 
+let keepSeq = 0;
+/** Tags a heading and its first block so pageBreakBefore can keep them on the same page. */
+function keepTogether(title, blocks) {
+  const n = ++keepSeq;
+  title.id = `kb-h-${n}`;
+  if (blocks.length) blocks[0] = { stack: [blocks[0]], id: `kb-b-${n}` };
+  return [title, ...blocks];
+}
+
+function headingBreak(node, followingNodesOnPage) {
+  if (node.headlineLevel !== 1) return false;
+  if (!followingNodesOnPage.length) return true;
+  const m = /^kb-h-(\d+)$/.exec(node.id || '');
+  if (m && !followingNodesOnPage.some(f => f.id === `kb-b-${m[1]}`)) return true;
+  return !!(node.startPosition && node.startPosition.verticalRatio > 0.9);
+}
+
 function sectionTitle(title, width) {
   return {
     stack: [
@@ -225,7 +242,7 @@ function fmtIndicator(v, unit) {
 
 function fmtDiff(d, unit) {
   const sign = d > 0 ? '+' : '−';
-  const n = fmtNum(Math.abs(d), 1);
+  const n = fmtNum(Math.abs(d), unit === '/5' ? 2 : 1);
   if (unit === '°') return `${sign}${n}°`;
   if (!unit || unit.startsWith('/')) return `${sign}${n}`;
   return `${sign}${n} ${unit}`;
@@ -297,47 +314,42 @@ function evolutionSection(bilan, patient, previousBilans, deps) {
   if (!groups.size) return [];
 
   const n = all.length;
-  const colW = n >= 5 ? 50 : 56;
+  const colW = n >= 5 ? 52 : 58;
   const widths = ['*', ...new Array(n).fill(colW), 84];
-  const header = [
-    { text: 'Indicateur', bold: true, fontSize: 8.5, color: COLORS.muted },
+  // Each group is its own table whose header row carries the group name and the bilan columns,
+  // so a group never starts orphaned at the bottom of a page and its header repeats on continuation.
+  const groupHeader = (g) => [
+    { text: g, bold: true, fontSize: 8.5, color: COLORS.text, margin: [0, 3, 0, 0] },
     ...all.map((b, i) => ({
       stack: [
-        { text: SHORT_TYPES[b.type] || 'Bilan', bold: true, fontSize: 8, color: i === n - 1 ? COLORS.text : COLORS.muted },
+        { text: SHORT_TYPES[b.type] || 'Bilan', bold: i === n - 1, fontSize: 7.5, color: i === n - 1 ? COLORS.text : COLORS.muted },
         { text: shortDate(b.date), fontSize: 7.5, color: COLORS.muted },
       ],
       alignment: 'center',
     })),
-    { text: 'Évolution', bold: true, fontSize: 8.5, color: COLORS.muted },
+    { text: 'Évolution', fontSize: 7.5, color: COLORS.muted, margin: [0, 3, 0, 0] },
   ];
-  const body = [header];
-  const groupRows = new Set();
+  const tables = [];
   for (const [g, rows] of groups) {
-    groupRows.add(body.length);
-    body.push([{ text: g, bold: true, fontSize: 8.5, colSpan: n + 2 }, ...Array.from({ length: n + 1 }, () => ({}))]);
+    const body = [groupHeader(g)];
     for (const r of rows.values()) {
       const nums = r.values;
       const cur = nums[n - 1];
       const ref = nums.find(v => typeof v === 'number');
       body.push([
-        { text: r.label, margin: [6, 0, 0, 0] },
+        { text: r.label },
         ...nums.map((v, i) => ({ text: fmtIndicator(v, r.unit), alignment: 'center', bold: i === n - 1, color: v === undefined ? COLORS.faint : undefined })),
         typeof cur === 'number' ? evolutionCell(ref, cur, r.unit, r.better) : { text: '' },
       ]);
     }
+    tables.push({
+      table: { headerRows: 1, dontBreakRows: true, keepWithHeaderRows: 1, widths, body },
+      layout: tableLayout, fontSize: 9, unbreakable: body.length <= 12, margin: [0, 0, 0, 8],
+    });
   }
-  const lay = {
-    ...tableLayout,
-    fillColor: (row) => (row === 0 ? COLORS.headFill : groupRows.has(row) ? '#f6f8f8' : null),
-  };
   return [
-    sectionTitle('Évolution', CONTENT_W),
-    {
-      stack: [
-        { table: { headerRows: 1, dontBreakRows: true, keepWithHeaderRows: 1, widths, body }, layout: lay, fontSize: 9 },
-        { text: 'Évolution : bilan actuel comparé au premier bilan affiché disposant de la mesure.', fontSize: 7.5, italics: true, color: COLORS.faint, margin: [0, 3, 0, 0] },
-      ],
-    },
+    ...keepTogether(sectionTitle('Évolution', CONTENT_W), tables),
+    { text: 'Évolution : bilan actuel comparé au plus ancien bilan affiché disposant de la mesure. Vert = amélioration, rouge = dégradation.', fontSize: 7.5, italics: true, color: COLORS.faint, margin: [0, -4, 0, 0] },
   ];
 }
 
@@ -389,7 +401,7 @@ function truncate(s, max) {
 }
 
 /** Compact page-1 summary for the prescriber / médecin-conseil. */
-function synthesisBox(sections, data, ctx, deps) {
+function synthesisBox(sections, data, ctx, deps, skipSection) {
   const rows = [];
   const visible = (section) => (section.fields || []).filter(f => {
     const vals = data[section.id] || {};
@@ -400,7 +412,7 @@ function synthesisBox(sections, data, ctx, deps) {
   const DIAG_MED = /diag[a-z_ ]*m[ée]dical|pathologie/i;
   let diagMed = '';
   for (const s of sections) {
-    if (!s || closingRank(s)) continue;
+    if (!s || closingRank(s) || (skipSection && s === skipSection)) continue;
     const f = visible(s).find(f => DIAG_MED.test(f.id) || DIAG_MED.test(f.label || ''));
     if (f) { diagMed = readableValue(f, data[s.id][f.id], ctx, deps); break; }
   }
@@ -429,7 +441,7 @@ function synthesisBox(sections, data, ctx, deps) {
       }
     }
   }
-  if (evas.length) rows.push(['Douleur (EVA)', { stack: evas.slice(0, 4) }]);
+  if (evas.length) rows.push(['Douleur (EVA)', { text: evas.slice(0, 4).flatMap((e, i) => (i ? ['   ·   ', ...e.text] : e.text)) }]);
   if (scores.length) rows.push(['Scores', { stack: scores.slice(0, 6) }]);
 
   // Diagnostic kinésithérapique (truncated).
@@ -514,7 +526,7 @@ export function buildDocDefinition({ bilan, patient, previousBilans = [], settin
   }
 
   const content = [...headerBlock(bilan, settings), patientBox(bilan, patient, prescriptionRows || [])];
-  const synth = synthesisBox(sections, data, ctx, deps);
+  const synth = synthesisBox(sections, data, ctx, deps, prescriptionRows && prescriptionRows.length ? prescription : null);
   if (synth) content.push(synth);
 
   // BDK order: bilan (anamnèse, évaluation…) -> diagnostic kiné -> objectifs -> plan de traitement
@@ -534,8 +546,8 @@ export function buildDocDefinition({ bilan, patient, previousBilans = [], settin
     const blocks = sectionBlocks(section, data[section.id] || {}, ctx, deps, innerW);
     if (!blocks.length) return;
     const title = sectionTitle(section.title || section.id, CONTENT_W);
-    if (hl) content.push(title, highlightBox(blocks));
-    else content.push(title, ...blocks);
+    if (hl) content.push(...keepTogether(title, [highlightBox(blocks)]));
+    else content.push(...keepTogether(title, blocks));
   };
   body.forEach(pushSection);
   const evo = evolutionSection(bilan, patient, previousBilans, deps);
@@ -578,8 +590,7 @@ export function buildDocDefinition({ bilan, patient, previousBilans = [], settin
         { text: 'Document confidentiel — données de santé', fontSize: 7, color: COLORS.faint, margin: [0, 1, 0, 0] },
       ],
     }),
-    pageBreakBefore: (node, followingNodesOnPage) =>
-      node.headlineLevel === 1 && (followingNodesOnPage.length === 0 || (node.startPosition && node.startPosition.verticalRatio > 0.86)),
+    pageBreakBefore: (node, followingNodesOnPage) => headingBreak(node, followingNodesOnPage),
     defaultStyle: { font: 'Roboto', fontSize: 9.5, lineHeight: 1.2, color: COLORS.text },
   };
 }

@@ -198,3 +198,92 @@ du bilan précédent. `onPdf` → charge les données, appelle `generateBilanPdf
 - Pas de dépendance réseau à l'exécution.
 - Le code doit s'exécuter dans le navigateur sans transpilation.
 - Commentaires concis, noms de variables en anglais, libellés en français.
+
+---
+
+## V1 — Programme d'exercices, automatisations, sauvegarde chiffrée
+
+### Données
+
+Le programme est stocké **dans le bilan** (donc inclus dans la sauvegarde, sans changement de base) :
+
+```js
+bilan.programme = {
+  items: [{
+    exerciseId: string | null,     // null = exercice personnalisé
+    custom?: { title, instructions: string[], precautions?: string[] }, // si exerciseId null
+    dosage: Dosage,                // copie modifiable du dosage par défaut
+    note?: string                  // consigne personnelle du praticien
+  }],
+  conseils: string,                // conseils généraux au patient
+  frequence: string,               // ex. « Tous les jours, 1 fois »
+  dureeSemaines: number | null,
+  updatedAt: ISO string
+}
+Dosage = { sets?: number, reps?: number, holdSec?: number, durationMin?: number, restSec?: number, perDay?: number, perWeek?: number, side?: 'G'|'D'|'bilateral'|'' }
+```
+
+### `js/exercises/library.js` (Agent 2 — Expert métier)
+
+```js
+export const EXERCISE_CATEGORIES = { mobilite, etirement, renforcement, equilibre, proprioception, fonctionnel, respiratoire, perineal, endurance } // id -> libellé FR
+export const EXERCISES = [Exercise]
+export function getExercise(id)
+Exercise = {
+  id,                       // stable, ex. 'epaule_pendulaire'
+  title, objective,         // libellés patient (vocabulaire simple, vouvoiement)
+  modules: string[],        // ids de MODULES concernés ; ['general'] si transversal
+  category,                 // clé de EXERCISE_CATEGORIES
+  level: 1 | 2 | 3,         // 1 = débutant / douloureux / fragile
+  position: string,         // position de départ
+  instructions: string[],   // étapes courtes
+  dosage: Dosage,           // dosage par défaut
+  precautions: string[],    // à afficher au patient
+  contraindications?: string[], // pour le praticien (non imprimé)
+  targets: {                // ce que l'exercice travaille, ids repris du schéma clinique
+    movements?: string[],   // ids de mouvements des champs rom du module (ex. 'flexion', 'rotation_externe')
+    muscles?: string[],     // ids de muscles des champs mmt du module
+    functions?: string[]    // parmi : 'douleur','equilibre','marche','transferts','endurance','respiration','desencombrement','continence','posture','mastication'
+  },
+  ageMin?: number, ageMax?: number
+}
+```
+
+### `js/exercises/suggest.js` et `js/automation/*.js` (Agent 5 — IA & automatisation)
+
+```js
+// suggest.js
+export function detectNeeds(bilan, ctx)
+// -> [{ module, kind: 'movement'|'muscle'|'function', id, severity: 1..3, reason /* FR, ex. 'Flexion D 95° / 180°' */ }]
+export function suggestExercises(bilan, ctx, { max = 8 } = {})
+// -> [{ exerciseId, score, reasons: string[], dosage: Dosage }]  (dosage adapté : niveau 1 si EVA ≥ 7 ou âge ≥ 75, etc.)
+
+// automation/synthesis.js
+export function draftDiagnostic(bilan, ctx)   // -> { deficiences, limitations, restrictions, hypotheses } chaînes FR (brouillon)
+export function draftSynthesisText(bilan, ctx) // -> string (conclusion / message au prescripteur, brouillon)
+
+// automation/alerts.js
+export function detectRedFlags(bilan)  // -> [{ label, sectionId }] drapeaux rouges cochés + valeurs d'alerte (SpO2 < 90, etc.)
+```
+
+### `js/ui/programme-editor.js` (Agent 4 — Frontend)
+
+```js
+export async function renderProgrammeEditor(container, { bilanId, onExit, onPdf })
+// route #/programme/:bilanId ; onPdf(bilanId) -> PDF patient
+```
+
+### `js/pdf/programme-pdf.js` (Agent 3 — Backend)
+
+```js
+export async function generateProgrammePdf({ bilan, patient, settings }) // -> Blob
+export function programmeFilename(bilan, patient) // 'Programme_exercices_DUPONT_Jean_2026-11-19.pdf'
+```
+
+### `js/crypto.js` (Agent 6 — Sécurité)
+
+```js
+export async function encryptJSON(obj, password)  // -> { app:'kinebilan', format:'encrypted', v:1, kdf:'PBKDF2-SHA256', iter, salt, iv, data } (base64)
+export async function decryptJSON(envelope, password) // -> obj ; lève Error('MOT_DE_PASSE') si invalide
+export function isEncrypted(dump)
+```

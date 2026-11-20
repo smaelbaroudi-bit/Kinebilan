@@ -3,7 +3,7 @@ import { formatDateFR } from '../utils.js';
 import { COLORS, fmtNum } from './format.js';
 import { patientName } from './build.js';
 
-const PAGE_MARGINS = [42, 38, 42, 60];
+const PAGE_MARGINS = [34, 30, 34, 44];
 const CONTENT_W = 595.28 - PAGE_MARGINS[0] - PAGE_MARGINS[2];
 
 const C = {
@@ -124,91 +124,85 @@ export function programmeFilename(bilan, patient) {
   return parts.filter(Boolean).join('_') + '.pdf';
 }
 
-// ---------- keep headings with their first block ----------
+// ---------- page breaks ----------
 
 let keepSeq = 0;
-function keepTogether(title, first) {
+/** Tags a heading and the block that follows it so pageBreakBefore keeps them on the same page. */
+function keepTogether(title, first, need = 0) {
   const n = ++keepSeq;
-  title.id = `kp-h-${n}`;
+  // pdfmake only passes known properties to pageBreakBefore: the room needed (pt) travels in the id.
+  title.id = `kp-h-${n}-${Math.round(need)}`;
   title.headlineLevel = 1;
-  // The id goes on the block itself (not a wrapper) so an unbreakable block moved to the next page
-  // is not reported as following the heading.
   return [title, { ...first, id: `kp-b-${n}` }];
 }
 
 function headingBreak(node, followingNodesOnPage) {
-  // Long (breakable) exercise: never start it in the lower part of a page.
-  if (node.headlineLevel === 2) return !!(node.startPosition && node.startPosition.verticalRatio > 0.55);
   if (node.headlineLevel !== 1) return false;
   if (!followingNodesOnPage.length) return true;
-  const m = /^kp-h-(\d+)$/.exec(node.id || '');
+  const m = /^kp-h-(\d+)-(\d+)$/.exec(node.id || '');
+  // Not enough room left for the beginning of the next block.
+  const pos = node.startPosition;
+  if (m && pos && (1 - pos.verticalRatio) * (pos.pageInnerHeight || PAGE_BODY_H) < Number(m[2])) return true;
   return !!(m && !followingNodesOnPage.some(f => f.id === `kp-b-${m[1]}`));
 }
 
-const sectionTitle = (text) => ({
-  text, fontSize: 17, bold: true, color: C.accent, margin: [0, 14, 0, 7],
+// Page-1 texts (safety, advice): minimum size agreed for elderly readers.
+const DENSE = 11.5;
+
+const sectionTitle = (text) => ({ text, fontSize: 16, bold: true, color: C.accent, margin: [0, 10, 0, 4] });
+
+const boxLayout = (o = {}) => ({
+  hLineWidth: () => o.line ?? 0, vLineWidth: (i) => (o.left && i === 0 ? o.left : (o.line ?? 0)),
+  hLineColor: () => o.color || C.box, vLineColor: (i) => (o.left && i === 0 ? (o.leftColor || C.accent) : (o.color || C.box)),
+  fillColor: () => o.fill || null,
+  paddingLeft: () => o.px ?? 10, paddingRight: () => o.px ?? 10, paddingTop: () => o.py ?? 6, paddingBottom: () => o.py ?? 6,
 });
 
-// ---------- header ----------
+// ---------- header + patient line ----------
 
 function headerBlock(s) {
   const lines = [];
-  if (str(s.nomCabinet)) lines.push({ text: str(s.nomCabinet), bold: true, fontSize: 12.5, color: C.ink });
+  if (str(s.nomCabinet)) lines.push({ text: str(s.nomCabinet), bold: true, fontSize: 11.5, color: C.ink });
   const prat = [str(s.praticien), str(s.titre)].filter(Boolean).join(', ');
-  if (prat) lines.push({ text: prat, fontSize: 10.5, color: C.text });
-  const contact = [str(s.telephone) && `Tél. ${str(s.telephone)}`, str(s.email)].filter(Boolean).join('   ·   ');
-  if (contact) lines.push({ text: contact, fontSize: 10.5, color: C.muted });
-  const block = [];
-  if (lines.length || okImage(s.logo)) {
-    const stack = { stack: lines.length ? lines : [{ text: ' ' }], lineHeight: 1.15, width: '*' };
-    block.push(okImage(s.logo)
-      ? { columns: [{ image: s.logo, fit: [48, 48], width: 48 }, stack], columnGap: 12, _img: true }
-      : stack);
-    block.push({ canvas: [{ type: 'line', x1: 0, y1: 0, x2: CONTENT_W, y2: 0, lineWidth: 0.8, lineColor: C.box }], margin: [0, 8, 0, 0] });
-  }
-  return block;
+  if (prat) lines.push({ text: prat, fontSize: 10 });
+  const contact = [str(s.telephone) && `Tél. ${str(s.telephone)}`, str(s.email)].filter(Boolean).join('  ·  ');
+  if (contact) lines.push({ text: contact, fontSize: 10, color: C.muted });
+  const cab = { stack: lines.length ? lines : [{ text: ' ' }], lineHeight: 1.1, width: '*' };
+  const left = okImage(s.logo)
+    ? { columns: [{ image: s.logo, fit: [40, 40], width: 40 }, cab], columnGap: 10, width: '*', _img: true }
+    : cab;
+  return [
+    {
+      columns: [left, { text: 'Mon programme d’exercices', fontSize: 20, bold: true, color: C.accent, alignment: 'right', width: 'auto', margin: [0, 6, 0, 0] }],
+      columnGap: 12,
+    },
+    { canvas: [{ type: 'line', x1: 0, y1: 0, x2: CONTENT_W, y2: 0, lineWidth: 1, lineColor: C.accent }], margin: [0, 6, 0, 6] },
+  ];
 }
 
-// ---------- patient / programme box ----------
-
 function infoBox(bilan, patient, programme, settings) {
-  const rows = [];
-  const name = firstName(patient);
   const date = docDate(bilan, programme);
-  if (name) rows.push(['Pour', name]);
-  if (date) rows.push(['Date', formatDateFR(date)]);
-  if (str(programme.frequence)) rows.push(['Fréquence', str(programme.frequence)]);
   const weeks = num(programme.dureeSemaines);
-  if (weeks) rows.push(['Durée', plural(weeks, 'semaine', 'semaines')]);
-  const left = rows.length ? {
-    table: {
-      widths: [78, '*'],
-      body: rows.map(([l, v], i) => [
-        { text: l, fontSize: 11, color: C.muted, margin: [0, 1.5, 0, 0] },
-        { text: v, fontSize: i === 0 ? 14 : BODY, bold: i === 0 },
-      ]),
-    },
-    layout: { hLineWidth: () => 0, vLineWidth: () => 0, paddingLeft: () => 0, paddingRight: () => 4, paddingTop: () => 2, paddingBottom: () => 2 },
-  } : { text: ' ' };
-
-  const right = [];
+  const pair = (l, v, big) => ({ text: [{ text: `${l} : `, fontSize: 10, color: C.muted }, { text: v, bold: !!big, fontSize: big ? 13 : 11.5 }] });
+  const col1 = [], col2 = [];
+  if (firstName(patient)) col1.push(pair('Pour', firstName(patient), true));
+  if (date) col1.push(pair('Date', formatDateFR(date)));
+  if (str(programme.frequence)) col2.push(pair('Fréquence', str(programme.frequence)));
+  if (weeks) col2.push(pair('Durée', plural(weeks, 'semaine', 'semaines')));
+  const cols = [];
+  if (col1.length) cols.push({ stack: col1, width: 'auto' });
+  if (col2.length) cols.push({ stack: col2, width: '*' });
   if (str(settings.praticien) || okImage(settings.signature)) {
-    right.push({ text: 'Votre kinésithérapeute', fontSize: 10, color: C.muted });
-    if (str(settings.praticien)) right.push({ text: str(settings.praticien), bold: true, fontSize: 11.5, margin: [0, 1, 0, 0] });
-    if (okImage(settings.signature)) right.push({ image: settings.signature, fit: [130, 46], margin: [0, 3, 0, 0], _img: true });
+    const k = [{ text: 'Votre kinésithérapeute', fontSize: 9.5, color: C.muted }];
+    if (str(settings.praticien)) k.push({ text: str(settings.praticien), bold: true, fontSize: 11 });
+    if (okImage(settings.signature)) k.push({ image: settings.signature, fit: [110, 30], _img: true });
+    cols.push({ stack: k, width: 120 });
   }
-  const cell = right.length
-    ? { columns: [{ ...left, width: '*' }, { stack: right, width: 140 }], columnGap: 12 }
-    : left;
-  return {
-    table: { widths: ['*'], body: [[cell]] },
-    layout: {
-      hLineWidth: () => 0, vLineWidth: (i) => (i === 0 ? 3 : 0), vLineColor: () => C.accent,
-      fillColor: () => C.soft,
-      paddingLeft: () => 12, paddingRight: () => 10, paddingTop: () => 8, paddingBottom: () => 8,
-    },
-    margin: [0, 0, 0, 4],
-  };
+  if (!cols.length) return [];
+  return [{
+    table: { widths: ['*'], body: [[{ columns: cols, columnGap: 12, lineHeight: 1.15 }]] },
+    layout: boxLayout({ left: 3, fill: C.soft, px: 10, py: 5 }),
+  }];
 }
 
 // ---------- safety ----------
@@ -217,7 +211,7 @@ function painScale() {
   const cells = [];
   for (let i = 0; i <= 10; i++) {
     const ok = i <= 5;
-    cells.push({ text: String(i), alignment: 'center', bold: true, fontSize: 10.5, color: ok ? C.ink : '#ffffff', fillColor: ok ? '#ffffff' : '#6b7680' });
+    cells.push({ text: String(i), alignment: 'center', bold: true, fontSize: 10, lineHeight: 1, color: ok ? C.ink : '#ffffff', fillColor: ok ? '#ffffff' : '#6b7680', margin: [0, 1, 0, 0] });
   }
   return {
     stack: [
@@ -225,7 +219,7 @@ function painScale() {
         table: { widths: new Array(11).fill('*'), body: [cells] },
         layout: {
           hLineWidth: () => 0.8, vLineWidth: () => 0.8, hLineColor: () => '#6b7680', vLineColor: () => '#6b7680',
-          paddingTop: () => 2, paddingBottom: () => 1,
+          paddingTop: () => 1.5, paddingBottom: () => 1.5,
         },
       },
       {
@@ -233,61 +227,50 @@ function painScale() {
           { text: '0 à 5 : gêne acceptable', width: `${(6 / 11) * 100}%`, alignment: 'center' },
           { text: '6 à 10 : trop fort, réduisez', width: '*', alignment: 'center', bold: true },
         ],
-        fontSize: 9.5, color: C.muted, margin: [0, 2, 0, 0],
+        fontSize: 9.5, color: C.muted, margin: [0, 1, 0, 0],
       },
     ],
-    margin: [0, 2, 0, 8],
+    margin: [0, 0, 0, 4],
   };
 }
 
 function safetyBox() {
   const stack = [
-    { text: 'Consignes de sécurité', fontSize: 16, bold: true, color: C.ink, margin: [0, 0, 0, 6] },
-    { text: 'Douleur pendant l’exercice (0 = aucune, 10 = maximale)', fontSize: 10.5, color: C.muted, margin: [0, 0, 0, 3] },
-    painScale(),
-    { ul: SAFETY_RULES.map(t => ({ text: t, margin: [0, 0, 0, 3] })), fontSize: BODY },
     {
-      table: {
-        widths: ['*'],
-        body: [[{
-          text: [
-            { text: 'Arrêtez et contactez votre kinésithérapeute si : ', bold: true },
-            STOP_RULE,
-          ],
-          fontSize: BODY,
-        }]],
-      },
-      layout: {
-        hLineWidth: () => 1.2, vLineWidth: () => 1.2, hLineColor: () => C.ink, vLineColor: () => C.ink,
-        paddingLeft: () => 9, paddingRight: () => 9, paddingTop: () => 6, paddingBottom: () => 6,
-      },
-      margin: [0, 5, 0, 0],
+      columns: [
+        { text: 'Consignes de sécurité', fontSize: 15, bold: true, color: C.ink, width: 'auto' },
+        { text: 'Douleur pendant l’exercice (0 = aucune, 10 = maximale)', fontSize: 10, color: C.muted, alignment: 'right', margin: [0, 4, 0, 0] },
+      ],
+      columnGap: 10, margin: [0, 0, 0, 3],
+    },
+    painScale(),
+    { ul: SAFETY_RULES.map(t => ({ text: t, margin: [0, 0, 0, 1] })), fontSize: DENSE, lineHeight: 1.12 },
+    {
+      table: { widths: ['*'], body: [[{ text: [{ text: 'Arrêtez et contactez votre kinésithérapeute si : ', bold: true }, STOP_RULE], fontSize: DENSE, lineHeight: 1.12 }]] },
+      layout: boxLayout({ line: 1.2, color: C.ink, px: 8, py: 3 }),
+      margin: [0, 4, 0, 0],
     },
   ];
   return {
     table: { widths: ['*'], body: [[{ stack }]] },
-    layout: {
-      hLineWidth: () => 1, vLineWidth: () => 1, hLineColor: () => C.box, vLineColor: () => C.box,
-      paddingLeft: () => 14, paddingRight: () => 14, paddingTop: () => 10, paddingBottom: () => 12,
-    },
+    layout: boxLayout({ line: 1, px: 10, py: 7 }),
     unbreakable: true,
-    margin: [0, 12, 0, 0],
+    margin: [0, 8, 0, 0],
   };
 }
 
 // ---------- general advice ----------
 
 function adviceBlocks(text) {
-  const lines = String(text || '').split(/\r?\n/);
   const out = [];
   let bullets = [], para = [];
-  const flushPara = () => { if (para.length) { out.push({ text: para.join(' '), margin: [0, 0, 0, 5] }); para = []; } };
-  const flushBullets = () => { if (bullets.length) { out.push({ ul: bullets, margin: [0, 0, 0, 5] }); bullets = []; } };
-  for (const raw of lines) {
+  const flushPara = () => { if (para.length) { out.push({ text: para.join(' '), margin: [0, 0, 0, 3] }); para = []; } };
+  const flushBullets = () => { if (bullets.length) { out.push({ ul: bullets, margin: [0, 0, 0, 3] }); bullets = []; } };
+  for (const raw of String(text || '').split(/\r?\n/)) {
     const line = raw.trim();
     const m = /^(?:[-•*·]|\d+[.)])\s+(.*)$/.exec(line);
     if (!line) { flushPara(); flushBullets(); continue; }
-    if (m) { flushPara(); bullets.push({ text: m[1], margin: [0, 0, 0, 2] }); } else { flushBullets(); para.push(line); }
+    if (m) { flushPara(); bullets.push({ text: m[1], margin: [0, 0, 0, 1] }); } else { flushBullets(); para.push(line); }
   }
   flushPara(); flushBullets();
   if (out.length) out[out.length - 1].margin = [0, 0, 0, 0];
@@ -298,227 +281,188 @@ function adviceSection(conseils) {
   const blocks = adviceBlocks(conseils);
   if (!blocks.length) return [];
   const box = {
-    table: { widths: ['*'], dontBreakRows: false, body: [[{ stack: blocks, fontSize: BODY }]] },
-    layout: {
-      hLineWidth: () => 0, vLineWidth: (i) => (i === 0 ? 3 : 0), vLineColor: () => C.accent,
-      fillColor: () => C.accentLight,
-      paddingLeft: () => 12, paddingRight: () => 10, paddingTop: () => 8, paddingBottom: () => 8,
-    },
+    table: { widths: ['*'], body: [[{ stack: blocks, fontSize: DENSE, lineHeight: 1.12 }]] },
+    layout: boxLayout({ left: 3, fill: C.accentLight, px: 10, py: 5 }),
   };
   return keepTogether(sectionTitle('Les conseils de votre kinésithérapeute'), box);
 }
 
-// ---------- exercise block ----------
+// ---------- exercise ----------
 
 const DAYS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 
-/** 7-day tick grid; one row per daily session (1 to 3). */
+/** Compact 7-day tick grid; one row per daily session (1 to 3). */
 function tracker(dosage) {
   const perDay = Math.max(1, Math.min(3, Math.round(num(dosage && dosage.perDay) || 1)));
   const labelled = perDay > 1;
-  const noBorder = [false, false, false, false];
-  const box = { text: ' ', fontSize: 12, lineHeight: 1, margin: [0, 2, 0, 2] };
+  const none = [false, false, false, false];
   const body = [[
-    ...(labelled ? [{ text: '', border: noBorder }] : []),
-    ...DAYS.map(d => ({ text: d, bold: true, fontSize: 10, lineHeight: 1, alignment: 'center', color: C.ink, margin: [0, 1, 0, 0] })),
+    ...(labelled ? [{ text: '', border: none }] : []),
+    ...DAYS.map(d => ({ text: d, bold: true, fontSize: 9, lineHeight: 1, alignment: 'center', color: C.ink, margin: [0, 1, 0, 0] })),
   ]];
   for (let r = 0; r < perDay; r++) {
     body.push([
-      ...(labelled ? [{ text: `${r + 1}${r ? 'e' : 're'}`, border: noBorder, fontSize: 8.5, color: C.muted, alignment: 'right', margin: [0, 4, 3, 0] }] : []),
-      ...DAYS.map(() => ({ ...box })),
+      ...(labelled ? [{ text: `${r + 1}${r ? 'e' : 're'}`, border: none, fontSize: 8, lineHeight: 1, color: C.muted, alignment: 'right', margin: [0, 2.5, 2, 0] }] : []),
+      ...DAYS.map(() => ({ text: ' ', fontSize: 10, lineHeight: 1, margin: [0, 1, 0, 1] })),
     ]);
   }
   return {
-    stack: [
-      {
-        table: { widths: [...(labelled ? [18] : []), ...new Array(7).fill(17)], body },
-        layout: {
-          hLineWidth: () => 0.9, vLineWidth: () => 0.9,
-          hLineColor: () => '#4b5563', vLineColor: () => '#4b5563',
-          paddingLeft: () => 1, paddingRight: () => 1, paddingTop: () => 1, paddingBottom: () => 1,
-        },
-      },
-    ],
-    width: labelled ? 162 : 140,
+    table: { widths: [...(labelled ? [15] : []), ...new Array(7).fill(14)], body },
+    layout: {
+      hLineWidth: () => 0.8, vLineWidth: () => 0.8, hLineColor: () => '#4b5563', vLineColor: () => '#4b5563',
+      paddingLeft: () => 0.5, paddingRight: () => 0.5, paddingTop: () => 0.5, paddingBottom: () => 0.5,
+    },
+    width: labelled ? 118 : 103,
   };
 }
 
-const label = (t) => ({ text: t, bold: true, fontSize: 11, color: C.accent, margin: [0, 6, 0, 1] });
+const label = (t) => ({ text: t, bold: true, fontSize: 10.5, color: C.accent, margin: [0, 0, 0, 1] });
 
 function badge(n) {
   // Canvas disc + overlaid number (table cell fills are hidden by the header row fill).
   const t = String(n);
   return {
     stack: [
-      { canvas: [{ type: 'ellipse', x: 14, y: 14, r1: 14, r2: 14, color: C.accent }] },
-      { text: t, bold: true, fontSize: t.length > 1 ? 13 : 15, lineHeight: 1, color: '#ffffff', alignment: 'center', relativePosition: { x: 0, y: t.length > 1 ? -22 : -23 } },
+      { canvas: [{ type: 'ellipse', x: 12, y: 12, r1: 12, r2: 12, color: C.accent }] },
+      { text: t, bold: true, fontSize: t.length > 1 ? 11.5 : 13, lineHeight: 1, color: '#ffffff', alignment: 'center', relativePosition: { x: 0, y: t.length > 1 ? -18.5 : -19.5 } },
     ],
-    width: 28,
+    width: 24,
   };
 }
 
 /** Normalised exercise content for one programme item. */
 function resolveItem(item, deps) {
-  const it = item && typeof item === 'object' ? item : {};
-  if (!it.exerciseId) {
-    const c = it.custom && typeof it.custom === 'object' ? it.custom : {};
+  if (!item.exerciseId) {
+    const c = item.custom && typeof item.custom === 'object' ? item.custom : {};
     return {
-      title: str(c.title) || 'Exercice personnalisé',
-      objective: str(c.objective),
-      category: '', level: null,
-      position: str(c.position),
-      instructions: toList(c.instructions),
-      precautions: toList(c.precautions),
-      variants: null,
+      title: str(c.title) || 'Exercice personnalisé', objective: str(c.objective), category: '', level: null,
+      position: str(c.position), instructions: toList(c.instructions), precautions: toList(c.precautions), variants: null,
     };
   }
   let ex = null;
-  try { ex = typeof deps.getExercise === 'function' ? deps.getExercise(it.exerciseId) : null; } catch { ex = null; }
+  try { ex = typeof deps.getExercise === 'function' ? deps.getExercise(item.exerciseId) : null; } catch { ex = null; }
   if (!ex || typeof ex !== 'object') {
-    return {
-      title: 'Exercice', objective: '', category: '', level: null, position: '', instructions: [], precautions: [], variants: null,
-      missing: true,
-    };
+    return { title: 'Exercice', objective: '', category: '', level: null, position: '', instructions: [], precautions: [], variants: null, missing: true };
   }
   return {
-    title: str(ex.title) || 'Exercice',
-    objective: str(ex.objective),
-    category: str(ex.category),
-    level: ex.level,
-    position: str(ex.position),
-    instructions: toList(ex.instructions),
-    precautions: toList(ex.precautions),
-    variants: ex.variants && typeof ex.variants === 'object' ? ex.variants : null,
-    defaultDosage: ex.dosage,
+    title: str(ex.title) || 'Exercice', objective: str(ex.objective), category: str(ex.category), level: ex.level,
+    position: str(ex.position), instructions: toList(ex.instructions), precautions: toList(ex.precautions),
+    variants: ex.variants && typeof ex.variants === 'object' ? ex.variants : null, defaultDosage: ex.dosage,
   };
 }
 
 const PAGE_BODY_H = 841.89 - PAGE_MARGINS[1] - PAGE_MARGINS[3];
-const MAX_UNBREAKABLE = PAGE_BODY_H * 0.85;
+/** Rough row height (pt, over-estimated): rows taller than this may not be kept unbroken. */
+const MAX_ROW = PAGE_BODY_H * 0.7;
+const estLines = (s, chars = 74) => Math.max(1, Math.ceil(String(s || '').length / chars));
+const estList = (list) => 16 + list.reduce((t, x) => t + estLines(x, 70) * 16 + 1, 0);
 
-/** Conservative height estimate (pt) of an exercise block (over-estimates on purpose). */
-function estimateHeight(ex, dosageText, note, dosage) {
-  const LINE = 17.5, CHARS = 70;
-  const lines = (s, chars = CHARS) => Math.max(1, Math.ceil(String(s || '').length / chars));
-  const perDay = Math.max(1, Math.min(3, Math.round(num(dosage && dosage.perDay) || 1)));
-  let h = 40 + 26 + (ex.objective ? lines(ex.objective, 60) * 16 : 0);              // borders, paddings, header
-  h += 18 + Math.max(34 + 19 * perDay, 14 + lines(dosageText, 34) * 19);             // dosage + tracker
-  if (ex.missing) h += 2 * LINE;
-  if (ex.position) h += 8 + lines('Position de départ : ' + ex.position) * LINE;
-  if (ex.instructions.length) h += 22 + ex.instructions.reduce((t, x) => t + lines(x, CHARS - 4) * LINE + 2, 0);
-  if (ex.precautions.length) h += 22 + ex.precautions.reduce((t, x) => t + lines(x, CHARS - 6) * LINE + 2, 0);
-  const v = ex.variants || {};
-  if (v.easier || v.harder) h += 10 + (v.easier ? lines(v.easier, 80) : 0) * 15 + (v.harder ? lines(v.harder, 80) : 0) * 15;
-  if (note) h += 36 + lines(note, CHARS - 4) * LINE;
-  return h;
-}
-
+/**
+ * One exercise = a framed table whose rows are its sub-blocks: header (repeated after a page break and kept
+ * with the dosage row), dosage + tracker + starting position, steps, precautions + variants, practitioner note.
+ * A page break may only fall between rows.
+ */
 function exerciseBlock(item, index, deps) {
   const ex = resolveItem(item, deps);
-  const dosage = item && item.dosage && typeof item.dosage === 'object' ? item.dosage : (ex.defaultDosage || {});
+  const dosage = item.dosage && typeof item.dosage === 'object' ? item.dosage : (ex.defaultDosage || {});
   const cats = deps.categories || CATEGORY_LABELS;
   const catLabel = ex.category ? (cats[ex.category] || CATEGORY_LABELS[ex.category] || '') : '';
   const lvl = (deps.levels && deps.levels[ex.level]) || LEVEL_LABELS[ex.level];
   const meta = [catLabel, lvl ? `Niveau ${String(lvl).toLowerCase()}` : ''].filter(Boolean).join('\n');
 
-  // Header: number, title, objective.
-  const titleStack = [{ text: ex.title, fontSize: 16, bold: true, color: C.ink, lineHeight: 1.1, margin: [0, 3, 0, 0] }];
-  if (ex.objective) titleStack.push({ text: ex.objective, fontSize: 11.5, italics: true, color: C.text, margin: [0, 2, 0, 0] });
+  const titleStack = [{ text: ex.title, fontSize: 15, bold: true, color: C.ink, lineHeight: 1.05, margin: [0, 2, 0, 0] }];
+  if (ex.objective) titleStack.push({ text: ex.objective, fontSize: 11, italics: true, lineHeight: 1.1, margin: [0, 1, 0, 0] });
   const header = {
     columns: [
       badge(index + 1),
       { stack: titleStack, width: '*' },
-      ...(meta ? [{ text: meta, fontSize: 9.5, lineHeight: 1.1, color: C.muted, alignment: 'right', width: 96, margin: [0, 5, 0, 0] }] : []),
+      ...(meta ? [{ text: meta, fontSize: 9, lineHeight: 1.1, color: C.muted, alignment: 'right', width: 92, margin: [0, 3, 0, 0] }] : []),
     ],
-    columnGap: 10,
+    columnGap: 8,
   };
 
-  const body = [];
-  if (ex.missing) {
-    body.push({ text: 'Cet exercice n’est plus disponible dans la bibliothèque : suivez les explications données par votre kinésithérapeute pendant la séance.', italics: true, color: C.muted });
-  }
-
-  // Dosage + weekly tracker side by side.
+  // Row 1: dosage + tracker (+ starting position).
   const dosageText = formatDosage(dosage);
-  const dosageNode = {
-    stack: [
-      { text: 'COMBIEN ?', fontSize: 9, bold: true, color: C.muted, characterSpacing: 0.6, margin: [0, 0, 0, 2] },
-      { text: dosageText || 'Selon les indications de votre kinésithérapeute', fontSize: dosageText ? 13.5 : BODY, bold: !!dosageText, italics: !dosageText, lineHeight: 1.2 },
-    ],
-    width: '*',
-  };
-  body.push({
+  const first = [];
+  if (ex.missing) {
+    first.push({ text: 'Cet exercice n’est plus disponible dans la bibliothèque : suivez les explications données par votre kinésithérapeute pendant la séance.', italics: true, color: C.muted, margin: [0, 0, 0, 3] });
+  }
+  first.push({
     table: {
       widths: ['*'],
-      body: [[{ columns: [dosageNode, tracker(dosage)], columnGap: 14 }]],
+      body: [[{
+        columns: [
+          { stack: [
+            { text: 'COMBIEN ?', fontSize: 8.5, bold: true, color: C.muted, characterSpacing: 0.5 },
+            { text: dosageText || 'Selon les indications de votre kinésithérapeute', fontSize: dosageText ? 12.5 : BODY, bold: !!dosageText, italics: !dosageText, lineHeight: 1.1 },
+          ], width: '*' },
+          tracker(dosage),
+        ],
+        columnGap: 10,
+      }]],
     },
-    layout: {
-      hLineWidth: () => 0, vLineWidth: () => 0, fillColor: () => C.soft,
-      paddingLeft: () => 10, paddingRight: () => 8, paddingTop: () => 6, paddingBottom: () => 6,
-    },
-    margin: [0, 5, 0, 0],
+    layout: boxLayout({ fill: C.soft, px: 8, py: 4 }),
   });
+  if (ex.position) first.push({ text: [{ text: 'Position de départ : ', bold: true, color: C.accent }, ex.position], margin: [0, 4, 0, 0] });
+  const rows = [{ stack: first }];
+  const est = [40 + 16 * Math.max(2, Math.min(3, num(dosage.perDay) || 1)) + (ex.position ? estLines(ex.position) * 16 : 0) + (ex.missing ? 32 : 0)];
 
-  if (ex.position) {
-    body.push({ text: [{ text: 'Position de départ : ', bold: true, color: C.accent }, ex.position], margin: [0, 7, 0, 0] });
-  }
   if (ex.instructions.length) {
-    body.push(label('Comment faire'));
-    body.push({ ol: ex.instructions.map(t => ({ text: t, margin: [0, 0, 0, 2] })) });
-  }
-  if (ex.precautions.length) {
-    body.push(label('À éviter / précautions'));
-    body.push({ ul: ex.precautions.map(t => ({ text: t, italics: true, margin: [0, 0, 0, 2] })) });
+    rows.push({ stack: [label('Comment faire'), { ol: ex.instructions.map(t => ({ text: t, margin: [0, 0, 0, 1] })) }] });
+    est.push(estList(ex.instructions));
   }
   const easier = str(ex.variants && ex.variants.easier), harder = str(ex.variants && ex.variants.harder);
-  if (easier || harder) {
-    const v = [];
-    if (easier) v.push({ text: [{ text: 'Plus facile : ', bold: true }, easier] });
-    if (harder) v.push({ text: [{ text: 'Plus difficile : ', bold: true }, harder], margin: [0, easier ? 2 : 0, 0, 0] });
-    body.push({ stack: v, fontSize: 10.5, color: C.muted, margin: [0, 8, 0, 0] });
+  if (ex.precautions.length || easier || harder) {
+    const s = [];
+    if (ex.precautions.length) s.push(label('À éviter / précautions'), { ul: ex.precautions.map(t => ({ text: t, italics: true, margin: [0, 0, 0, 1] })) });
+    if (easier || harder) {
+      const parts = [];
+      if (easier) parts.push({ text: 'Plus facile : ', bold: true }, easier);
+      if (easier && harder) parts.push('   ·   ');
+      if (harder) parts.push({ text: 'Plus difficile : ', bold: true }, harder);
+      s.push({ text: parts, fontSize: 10, color: C.muted, lineHeight: 1.1, margin: [0, ex.precautions.length ? 3 : 0, 0, 0] });
+    }
+    rows.push({ stack: s });
+    est.push((ex.precautions.length ? estList(ex.precautions) : 0) + (easier || harder ? estLines(`${easier} ${harder}`, 95) * 13 + 4 : 0));
   }
-  const note = str(item && item.note);
+  const note = str(item.note);
   if (note) {
-    body.push({
+    rows.push({
       table: {
         widths: ['*'],
-        body: [[{
-          stack: [
-            { text: 'Le conseil de votre kiné', bold: true, fontSize: 11, color: C.accent, margin: [0, 0, 0, 2] },
-            { text: note, fontSize: BODY, bold: false },
-          ],
-        }]],
+        body: [[{ stack: [
+          { text: 'Le conseil de votre kiné', bold: true, fontSize: 10.5, color: C.accent },
+          { text: note },
+        ] }]],
       },
-      layout: {
-        hLineWidth: () => 0, vLineWidth: (i) => (i === 0 ? 3.5 : 0), vLineColor: () => C.ink,
-        fillColor: () => C.accentLight,
-        paddingLeft: () => 10, paddingRight: () => 8, paddingTop: () => 6, paddingBottom: () => 6,
-      },
-      margin: [0, 9, 0, 0],
+      layout: boxLayout({ left: 3.5, leftColor: C.ink, fill: C.accentLight, px: 8, py: 4 }),
     });
+    est.push(24 + estLines(note, 70) * 16);
   }
 
-  // pdfmake silently drops an unbreakable block taller than a page: very long (custom) exercises may
-  // break across pages instead, with their header repeated.
-  const keep = estimateHeight(ex, dosageText, note, dosage) < MAX_UNBREAKABLE;
+  // pdfmake silently drops an unbreakable row taller than a page: let such a (custom) exercise split inside rows.
+  const keepRows = est.every(h => h < MAX_ROW);
+  const n = rows.length + 1;
   return {
     table: {
       widths: ['*'],
-      body: [[header], [{ stack: body }]],
-      headerRows: keep ? 0 : 1,
-      dontBreakRows: keep,
+      headerRows: 1,
+      keepWithHeaderRows: keepRows ? 1 : 0,
+      dontBreakRows: keepRows,
+      body: [[header], ...rows.map(r => [r])],
     },
+    // Open frame (left bar + header band): nothing looks unfinished when the block continues on the next page.
     layout: {
-      hLineWidth: (i, node) => (i === 0 || i === node.table.body.length ? 0.9 : 0.5),
-      vLineWidth: () => 0.9,
-      hLineColor: () => C.box, vLineColor: () => C.box,
+      hLineWidth: (i) => (i === 1 ? 0.8 : 0),
+      vLineWidth: (i) => (i === 0 ? 3 : 0),
+      hLineColor: () => C.box, vLineColor: () => C.accent,
       fillColor: (row) => (row === 0 ? C.headFill : null),
-      paddingLeft: () => 12, paddingRight: () => 12,
-      paddingTop: (row) => (row === 0 ? 6 : 5), paddingBottom: (row) => (row === 0 ? 6 : 9),
+      paddingLeft: () => 11, paddingRight: () => 8,
+      paddingTop: (row) => (row === 0 ? 5 : row === 1 ? 6 : 5),
+      paddingBottom: (row) => (row === 0 ? 5 : row === n - 1 ? 8 : 0),
     },
-    unbreakable: keep,
-    ...(keep ? {} : { headlineLevel: 2 }),
     margin: [0, 0, 0, 12],
+    _head: est[0] + 50,
   };
 }
 
@@ -537,8 +481,7 @@ export function buildProgrammeDoc({ bilan, patient, settings = {} } = {}, deps =
 
   const content = [
     ...headerBlock(settings),
-    { text: 'Mon programme d’exercices', fontSize: 24, bold: true, color: C.accent, margin: [0, 12, 0, 8] },
-    infoBox(bilan, patient, programme, settings),
+    ...infoBox(bilan, patient, programme, settings),
     safetyBox(),
     ...adviceSection(programme.conseils),
   ];
@@ -548,13 +491,13 @@ export function buildProgrammeDoc({ bilan, patient, settings = {} } = {}, deps =
   if (blocks.length) blocks[blocks.length - 1].margin = [0, 0, 0, 0];
   const heading = {
     stack: [
-      { text: items.length > 1 ? `Mes ${items.length} exercices` : 'Mon exercice', fontSize: 17, bold: true, color: C.accent },
-      ...(items.length ? [{ text: 'Chaque jour, cochez la case de l’exercice quand il est fait : cela vous aide, et nous aide à adapter le programme.', fontSize: 11, color: C.muted, margin: [0, 2, 0, 0] }] : []),
+      { text: items.length > 1 ? `Mes ${items.length} exercices` : 'Mon exercice', fontSize: 16, bold: true, color: C.accent },
+      ...(items.length ? [{ text: 'Chaque jour, cochez la case de l’exercice quand il est fait : cela vous aide, et nous aide à adapter le programme.', fontSize: 10.5, color: C.muted }] : []),
     ],
-    margin: [0, 14, 0, 8],
+    margin: [0, 10, 0, 6],
   };
   if (blocks.length) {
-    content.push(...keepTogether(heading, blocks[0]), ...blocks.slice(1));
+    content.push(...keepTogether(heading, blocks[0], blocks[0]._head + 40), ...blocks.slice(1));
   } else {
     content.push(heading, { text: 'Aucun exercice n’a encore été ajouté à ce programme.', italics: true, color: C.muted });
   }
@@ -577,7 +520,7 @@ export function buildProgrammeDoc({ bilan, patient, settings = {} } = {}, deps =
     },
     content,
     footer: (currentPage, pageCount) => ({
-      margin: [PAGE_MARGINS[0], 16, PAGE_MARGINS[2], 0],
+      margin: [PAGE_MARGINS[0], 12, PAGE_MARGINS[2], 0],
       stack: [
         { canvas: [{ type: 'line', x1: 0, y1: 0, x2: CONTENT_W, y2: 0, lineWidth: 0.5, lineColor: C.rule }] },
         {
@@ -585,11 +528,11 @@ export function buildProgrammeDoc({ bilan, patient, settings = {} } = {}, deps =
             { text: footerLeft || ' ', width: '*' },
             { text: `Page ${currentPage} / ${pageCount}`, width: 'auto', alignment: 'right' },
           ],
-          fontSize: 9.5, color: C.muted, margin: [0, 5, 0, 0],
+          fontSize: 9.5, color: C.muted, margin: [0, 4, 0, 0],
         },
       ],
     }),
     pageBreakBefore: (node, followingNodesOnPage) => headingBreak(node, followingNodesOnPage),
-    defaultStyle: { font: 'Roboto', fontSize: BODY, lineHeight: 1.22, color: C.text },
+    defaultStyle: { font: 'Roboto', fontSize: BODY, lineHeight: 1.15, color: C.text },
   };
 }

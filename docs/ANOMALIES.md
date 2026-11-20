@@ -18,3 +18,25 @@ Chromium, 390×844, tactile : bilan avec drapeau rouge → bannière d'alerte af
 génération PDF bilan (27 ko) et PDF programme (61 ko) sans erreur console. Recette complète QA : à faire sur la version intégrée.
 | A-008 | M | Alertes | « Aucun drapeau rouge retrouvé » déclenchait une alerte ; évolution inattendue non alertée | Expert métier | **Corrigé** (chef de projet) |
 | A-009 | m | Formulaire | Option exclusive « Aucun » non gérée ; champs « précisions » visibles avec « Aucun » seul | Expert métier | **Corrigé** (chef de projet) |
+
+## Recette QA v1 (commit 5c52053) — rapport complet : `docs/rapports/recette-qa-v1.md`
+
+| ID | Prio | Résumé | Assigné à | État |
+|---|---|---|---|---|
+| QA-001 | M | PNG corrompu (logo/signature) → génération PDF bilan bloquée ; passe la validation d'import | PDF bilan + Frontend (validation import) | Ouvert |
+| QA-002 | M | Motif très long tronqué / motif et diagnostic absents du PDF | PDF bilan | Ouvert |
+| QA-003 | m | Mot sans espace très long déborde de l'encadré patient | PDF bilan | Ouvert |
+| QA-004 | m | « Diagnostic médical » de la synthèse pris dans un autre module | PDF bilan | Ouvert |
+| QA-005 | m | Champs masqués (showIf) repris dans le tableau d'évolution | PDF bilan / indicateurs | Ouvert |
+| QA-006 | m | Perte aléatoire d'un champ des réglages en saisie rapide | Frontend | Ouvert |
+| QA-007 | m | Signature non validée perdue sans avertissement | Frontend | Ouvert |
+| QA-008 | m | Saisie perdue si fermeture < 600 ms | Frontend | Ouvert |
+| QA-009 | m | Section « Traitement effectué » visible dans un bilan initial | Chef de projet | **Corrigé** (`bilanTypes`) |
+| QA-010 | m | Date du bilan effaçable | Frontend | Ouvert |
+| QA-011 | m | Sommaire resté ouvert après retour arrière | Frontend | Ouvert |
+| QA-012 | m | Date de naissance future acceptée (« -4 ans ») | Frontend | Ouvert |
+| QA-013 | m | Contraste des puces sélectionnées en mode sombre (1,86:1) | Frontend | Ouvert |
+| QA-014 | m | Zones tactiles < 44 px (EVA, en-tête, liens) | Frontend | Ouvert |
+| QA-015 | m | Recherche « oedipe » ne trouve pas « Œdipe » | Frontend | Ouvert |
+| QA-016 | C | Numérotation en double dans les questionnaires | Frontend | Ouvert |
+| QA-017 | C | Âge masqué si nom de patient long | Frontend | Ouvert |

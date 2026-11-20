@@ -33,6 +33,7 @@ const suivi = {
   id: 'suivi',
   title: 'Traitement effectué et évolution',
   position: 'start',
+  bilanTypes: ['intermediaire', 'final'], // section absente des bilans initiaux
   description: 'À remplir pour les bilans intermédiaire et final. Les moyens mis en œuvre (individuel / en groupe, lieu, techniques) se renseignent dans le Plan de traitement.',
   fields: [
     { id: 'nb_seances_effectuees', type: 'number', label: 'Nombre de séances effectuées', pdfLabel: 'Séances effectuées', min: 0, max: 500, step: 1 },

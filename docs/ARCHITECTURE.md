@@ -99,7 +99,8 @@ export function getSectionsForBilan(bilan)  // COMMON_SECTIONS + sections des mo
 ```js
 Module  = { id, title, category: 'Musculo-squelettique'|'Gériatrie'|'Neurologique'|'Respiratoire'|'Pelvi-périnéal', sections: Section[] }
 Section = { id /* unique globalement, ex. 'epaule_amplitudes' */, title, description?, fields: Field[],
-            position?: 'start'|'end' /* tronc commun : 'end' = après les modules */ }
+            position?: 'start'|'end' /* tronc commun : 'end' = après les modules */,
+            bilanTypes?: string[] /* types de bilan où la section existe (défaut : tous) */ }
 Field   = { id, type, label, help?, required?, showIf?: { field: fieldId /* même section */, equals?: any, notEmpty?: true }, ...propresAuType }
 ```
 

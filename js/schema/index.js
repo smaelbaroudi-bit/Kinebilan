@@ -33,8 +33,9 @@ export function getModule(id) {
 /** Tronc commun 'start' + sections des modules actifs (ordre de MODULES) + tronc commun 'end'. */
 export function getSectionsForBilan(bilan) {
   const active = new Set(bilan?.modules || []);
-  const start = COMMON_SECTIONS.filter(s => s.position !== 'end');
-  const end = COMMON_SECTIONS.filter(s => s.position === 'end');
+  const forType = s => !s.bilanTypes || !bilan?.type || s.bilanTypes.includes(bilan.type);
+  const start = COMMON_SECTIONS.filter(s => s.position !== 'end' && forType(s));
+  const end = COMMON_SECTIONS.filter(s => s.position === 'end' && forType(s));
   const mods = MODULES.filter(m => active.has(m.id)).flatMap(m => m.sections);
   return [...start, ...mods, ...end];
 }

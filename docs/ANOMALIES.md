@@ -6,8 +6,8 @@ Priorités : **B** bloquante · **M** majeure · **m** mineure · **C** cosméti
 |---|---|---|---|---|---|
 | A-001 | m | Programme — suggestions | Contre-indications affichées deux fois (liste `warnings` + « CI : … ») | Test d'intégration du chef de projet | Ouvert |
 | A-002 | M | PDF programme patient | Trop de blancs : 7 exercices = 6 pages, une page à moitié vide ; viser 2 exercices par page | Revue visuelle | Ouvert |
-| A-003 | M | PDF bilan | Refonte page 1 en fiche de synthèse autonome (contenu HAS/NGAP), export « synthèse seule » | Utilisateur | Planifié |
-| A-004 | m | PDF bilan | Libellés trop longs, tableau d'évolution à condenser (côté atteint, lignes stables masquées) | Expert métier | Planifié |
+| A-003 | M | PDF bilan | Refonte page 1 en fiche de synthèse autonome (contenu HAS/NGAP), export « synthèse seule » | Utilisateur | **Corrigé** (branche synthese-pdf ; intégration UI de l'export « synthèse seule » à faire) |
+| A-004 | m | PDF bilan | Libellés trop longs, tableau d'évolution à condenser (côté atteint, lignes stables masquées) | Expert métier | **Corrigé** (branche synthese-pdf) |
 | A-005 | m | Bilan / suggestion | Raideur lombaire (DDS, Schober) sans exercice correspondant | Agent IA | **Corrigé** (inclinaison majeur-sol non lue : à faire) |
 | A-006 | m | Bibliothèque | `cpm_etirement_extenseurs` jamais suggéré (cible ambiguë coude/poignet) | Agent IA | **Corrigé** |
 | A-007 | M | Hors ligne | Précache incomplet (schéma, PDF, bibliothèque…) | Sécurité, Frontend | **Corrigé** (précache généré, v2) |

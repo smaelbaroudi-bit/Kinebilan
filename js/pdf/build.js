@@ -1,22 +1,22 @@
 // Pure pdfmake document definition builder (no DOM, no pdfMake global) — testable under Node.
 import { formatDateFR, ageFromBirthdate, BILAN_TYPES } from '../utils.js';
+import { buildSynthesis, fieldLabel, affectedSide, SYNTHESIS_LEVELS } from './synthese.js';
 import {
-  COLORS, fmtNum, toNumber, readable, isFilled, isVisible, fieldKind, formatSimpleValue, formatSideTable, tableLayout,
+  COLORS, fmtNum, isFilled, isVisible, fieldKind, formatSimpleValue, formatSideTable, tableLayout,
 } from './format.js';
 
-const PAGE_MARGINS = [46, 42, 46, 58];
+const PAGE_MARGINS = [40, 30, 40, 44];
 const CONTENT_W = 595.28 - PAGE_MARGINS[0] - PAGE_MARGINS[2];
-const LABEL_W = 150;
+const LABEL_W = 120;
+const CHART_W = 200;
 
 const HIGHLIGHT_IDS = new Set(['diagnostic_kine', 'objectifs', 'plan_traitement', 'conclusion']);
 const HIGHLIGHT_RE = /diagnostic|objectif|plan_trait|conclusion|synthese/;
-const PRESCRIPTION_RE = /prescription/;
 
-const SEXES = { F: 'Femme', M: 'Homme', autre: 'Autre' };
-const SHORT_TYPES = { initial: 'Initial', intermediaire: 'Intermédiaire', final: 'Final' };
+export const SHORT_TYPES = { initial: 'Initial', intermediaire: 'Intermédiaire', final: 'Final' };
 
 const RASTER_RE = /^data:image\/(png|jpe?g);base64,/i;
-const okImage = (s) => typeof s === 'string' && RASTER_RE.test(s);
+export const okImage = (s) => typeof s === 'string' && RASTER_RE.test(s);
 
 export function patientName(patient) {
   const p = patient || {};
@@ -27,47 +27,13 @@ function bilanTitle(bilan) {
   return BILAN_TYPES[bilan && bilan.type] || 'Bilan';
 }
 
-function shortDate(iso) {
+export function shortDate(iso) {
   const s = formatDateFR(iso);
   return s.length === 10 ? s.slice(0, 6) + s.slice(8) : s;
 }
 
-function ctxFor(bilan, patient) {
+export function ctxFor(bilan, patient) {
   return { patient, bilan, ageAns: ageFromBirthdate(patient && patient.dateNaissance, bilan && bilan.date) };
-}
-
-// ---------- header ----------
-
-function cabinetBlock(s) {
-  const lines = [];
-  if (s.nomCabinet) lines.push({ text: s.nomCabinet, bold: true, fontSize: 11, color: COLORS.text });
-  if (s.praticien) lines.push({ text: s.praticien, bold: !s.nomCabinet, fontSize: s.nomCabinet ? 9.5 : 11, margin: [0, 1, 0, 0] });
-  if (s.titre) lines.push({ text: s.titre, fontSize: 8.5, color: COLORS.muted });
-  const addr = [s.adresse, [s.codePostal, s.ville].filter(Boolean).join(' ')].filter(Boolean);
-  if (addr.length) lines.push({ text: addr.join('\n'), fontSize: 8.5, color: COLORS.muted, margin: [0, 2, 0, 0] });
-  const contact = [s.telephone && `Tél. ${s.telephone}`, s.email].filter(Boolean).join('  ·  ');
-  if (contact) lines.push({ text: contact, fontSize: 8.5, color: COLORS.muted });
-  const ids = [s.rpps && `RPPS ${s.rpps}`, s.adeli && `ADELI ${s.adeli}`].filter(Boolean).join('  ·  ');
-  if (ids) lines.push({ text: ids, fontSize: 8, color: COLORS.faint });
-  if (!lines.length) lines.push({ text: ' ' });
-  const stack = { stack: lines, lineHeight: 1.15 };
-  if (okImage(s.logo)) {
-    return { columns: [{ image: s.logo, fit: [58, 58], width: 58 }, stack], columnGap: 10 };
-  }
-  return stack;
-}
-
-function headerBlock(bilan, settings) {
-  const right = [
-    { text: 'Bilan diagnostic kinésithérapique', fontSize: 14, bold: true, color: COLORS.accent },
-    { text: bilanTitle(bilan), fontSize: 11, margin: [0, 3, 0, 0] },
-    { text: bilan.date ? `du ${formatDateFR(bilan.date)}` : '', fontSize: 9.5, color: COLORS.muted, margin: [0, 1, 0, 0] },
-  ];
-  if (bilan.status === 'brouillon') right.push({ text: 'Document provisoire', fontSize: 8, italics: true, color: COLORS.faint, margin: [0, 2, 0, 0] });
-  return [
-    { columns: [{ ...cabinetBlock(settings), width: '*' }, { stack: right, alignment: 'right', width: 'auto' }], columnGap: 16 },
-    { canvas: [{ type: 'line', x1: 0, y1: 0, x2: CONTENT_W, y2: 0, lineWidth: 1.2, lineColor: COLORS.accent }], margin: [0, 10, 0, 12] },
-  ];
 }
 
 // ---------- label/value grid ----------
@@ -97,41 +63,6 @@ function gridRow(label, valueNode) {
   };
 }
 
-// ---------- patient box ----------
-
-function patientBox(bilan, patient, prescriptionRows) {
-  const p = patient || {};
-  const age = ageFromBirthdate(p.dateNaissance, bilan.date);
-  const items = [];
-  if (p.dateNaissance) items.push(['Né(e) le', `${formatDateFR(p.dateNaissance)}${age !== null ? ` (${age} ans)` : ''}`]);
-  if (SEXES[p.sexe]) items.push(['Sexe', SEXES[p.sexe]]);
-  if (p.profession) items.push(['Profession', p.profession]);
-  if (p.medecinPrescripteur) items.push(['Médecin prescripteur', p.medecinPrescripteur]);
-
-  // Two compact columns of label/value pairs.
-  const pair = ([l, v]) => ({ text: [{ text: `${l} : `, color: COLORS.muted, fontSize: 8.5 }, { text: v }], margin: [0, 1.5, 0, 1.5] });
-  const half = Math.ceil(items.length / 2);
-  const body = [
-    { text: patientName(p), fontSize: 13, bold: true, margin: [0, 0, 0, 4] },
-  ];
-  if (items.length) {
-    body.push({ columns: [{ stack: items.slice(0, half).map(pair) }, { stack: items.slice(half).map(pair) }], columnGap: 14 });
-  }
-  if (prescriptionRows.length) {
-    body.push({ canvas: [{ type: 'line', x1: 0, y1: 0, x2: CONTENT_W - 24, y2: 0, lineWidth: 0.4, lineColor: COLORS.rule }], margin: [0, 6, 0, 4] });
-    body.push(grid(prescriptionRows, CONTENT_W - 24));
-  }
-  return {
-    table: { widths: ['*'], body: [[{ stack: body }]] },
-    layout: {
-      hLineWidth: () => 0.6, vLineWidth: (i) => (i === 0 ? 3 : 0.6),
-      hLineColor: () => COLORS.rule, vLineColor: (i) => (i === 0 ? COLORS.accent : COLORS.rule),
-      paddingLeft: () => 12, paddingRight: () => 12, paddingTop: () => 8, paddingBottom: () => 8,
-    },
-    margin: [0, 0, 0, 6],
-  };
-}
-
 // ---------- sections ----------
 
 let keepSeq = 0;
@@ -139,7 +70,13 @@ let keepSeq = 0;
 function keepTogether(title, blocks) {
   const n = ++keepSeq;
   title.id = `kb-h-${n}`;
-  if (blocks.length) blocks[0] = { stack: [blocks[0]], id: `kb-b-${n}` };
+  if (blocks.length) {
+    // Tag the first leaf of the first block: an unbreakable block reports its start before being moved,
+    // its children report where they are actually drawn.
+    let node = blocks[0] = { ...blocks[0] };
+    while (node.stack && node.stack.length && typeof node.stack[0] === 'object') node = node.stack[0] = { ...node.stack[0] };
+    node.id = `kb-b-${n}`;
+  }
   return [title, ...blocks];
 }
 
@@ -147,7 +84,9 @@ function headingBreak(node, followingNodesOnPage) {
   if (node.headlineLevel !== 1) return false;
   if (!followingNodesOnPage.length) return true;
   const m = /^kb-h-(\d+)$/.exec(node.id || '');
-  if (m && !followingNodesOnPage.some(f => f.id === `kb-b-${m[1]}`)) return true;
+  const page = node.startPosition && node.startPosition.pageNumber;
+  const first = m && followingNodesOnPage.find(f => f.id === `kb-b-${m[1]}`);
+  if (m && (!first || (first.startPosition && first.startPosition.pageNumber !== page))) return true;
   return !!(node.startPosition && node.startPosition.verticalRatio > 0.9);
 }
 
@@ -163,9 +102,10 @@ function sectionTitle(title, width) {
 }
 
 /** Builds the printable blocks of one section; returns [] when nothing is filled. */
-function sectionBlocks(section, values, ctx, deps, width) {
+function sectionBlocks(section, values, ctx, deps, width, skip = null) {
   const blocks = [];
   let pending = [];
+  let chart = null;
   const flush = () => { if (pending.length) { blocks.push(grid(pending, width)); pending = []; } };
 
   for (const field of section.fields || []) {
@@ -174,7 +114,8 @@ function sectionBlocks(section, values, ctx, deps, width) {
     let filled = false;
     try { filled = isVisible(field, values) && isFilled(field, value); } catch { filled = false; }
     if (!filled) continue;
-    const label = field.label || field.id;
+    if (skip && skip.has(`${section.id}.${field.id}`)) continue;
+    const label = fieldLabel(field);
     try {
       const kind = fieldKind(field);
       if (kind === 'simple') {
@@ -194,22 +135,30 @@ function sectionBlocks(section, values, ctx, deps, width) {
       } else if (kind === 'bodychart') {
         if (typeof deps.bodyChartToSVG !== 'function') continue;
         let svg = '';
-        try { svg = deps.bodyChartToSVG(value, { width: 260 }); } catch { svg = ''; }
+        try { svg = deps.bodyChartToSVG(value, { width: CHART_W }); } catch { svg = ''; }
         if (typeof svg !== 'string' || !svg.includes('<svg')) continue;
-        flush();
-        blocks.push({
-          stack: [
-            { text: label, bold: true, fontSize: 9.5, margin: [0, 2, 0, 4] },
-            { svg, width: 260, alignment: 'center' },
-          ],
-          unbreakable: true, margin: [0, 4, 0, 6], _svg: true,
-        });
+        // Reduced body chart, placed beside the section's first label/value grid.
+        chart = { label, svg };
       }
     } catch {
       pending.push(gridRow(label, { text: '—', color: COLORS.faint }));
     }
   }
   flush();
+  if (chart) {
+    const chartNode = {
+      width: CHART_W, _svg: true,
+      stack: [{ text: chart.label, bold: true, fontSize: 8.5, margin: [0, 2, 0, 3] }, { svg: chart.svg, width: CHART_W }],
+    };
+    const firstGrid = blocks.findIndex(b => b.table && b.layout === gridLayout);
+    if (firstGrid >= 0) {
+      const g = blocks[firstGrid];
+      const narrow = grid(g.table.body.map(cells => ({ cells, _len: 0 })), width - CHART_W - 14);
+      blocks[firstGrid] = { columns: [{ width: '*', stack: [narrow] }, chartNode], columnGap: 14, unbreakable: true };
+    } else {
+      blocks.unshift({ columns: [{ width: '*', text: '' }, chartNode], unbreakable: true });
+    }
+  }
   return blocks;
 }
 
@@ -227,7 +176,7 @@ function highlightBox(blocks) {
 
 // ---------- evolution ----------
 
-function fmtIndicator(v, unit) {
+export function fmtIndicator(v, unit) {
   if (typeof v !== 'number' || !isFinite(v)) return '—';
   if (unit === '/5') {
     const fl = Math.floor(v), fr = v - fl;
@@ -240,7 +189,7 @@ function fmtIndicator(v, unit) {
   return `${n} ${unit}`;
 }
 
-function fmtDiff(d, unit) {
+export function fmtDiff(d, unit) {
   const sign = d > 0 ? '+' : '−';
   const n = fmtNum(Math.abs(d), unit === '/5' ? 2 : 1);
   if (unit === '°') return `${sign}${n}°`;
@@ -248,7 +197,7 @@ function fmtDiff(d, unit) {
   return `${sign}${n} ${unit}`;
 }
 
-function arrow(up, color) {
+export function arrow(up, color) {
   // Roboto has no arrow glyphs: draw a small filled triangle with horizontal lines
   // (polyline points are mutated by pdfmake on re-layout, plain lines are safe).
   const lines = [];
@@ -269,26 +218,26 @@ function evolutionCell(ref, cur, unit, better) {
   return {
     columns: [
       arrow(d > 0, color),
-      { text: [{ text: fmtDiff(d, unit), bold: true }, { text: improved ? '  mieux' : '  moins bien', fontSize: 7.5 }], color, width: '*' },
+      { text: [{ text: fmtDiff(d, unit), bold: true }, improved ? '' : { text: '  moins bien', fontSize: 7.5 }], color, width: '*' },
     ],
     columnGap: 3,
   };
 }
 
-function evolutionSection(bilan, patient, previousBilans, deps) {
-  if (typeof deps.extractIndicators !== 'function') return [];
+/** Indicators of the last `maxPrev` previous bilans + current: { all, groups: Map<group, Map<key,row>>, byKey } or null. */
+export function collectIndicators(bilan, patient, previousBilans, deps, maxPrev = 4) {
+  if (typeof deps.extractIndicators !== 'function') return null;
   const prev = (previousBilans || [])
     .filter(b => b && b.id !== bilan.id)
     .sort((a, b) => String(a.date).localeCompare(String(b.date)))
-    .slice(-4);
-  if (!prev.length) return [];
+    .slice(-maxPrev);
+  if (!prev.length) return null;
   const all = [...prev, bilan];
   const lists = all.map(b => {
     try { const r = deps.extractIndicators(b, ctxFor(b, patient)); return Array.isArray(r) ? r : []; } catch { return []; }
   });
-
-  // Union of indicators, grouped, current bilan's order first.
   const groups = new Map();
+  const byKey = new Map();
   const order = [lists.length - 1, ...lists.map((_, i) => i).slice(0, -1)];
   for (const i of order) {
     for (const ind of lists[i]) {
@@ -296,26 +245,53 @@ function evolutionSection(bilan, patient, previousBilans, deps) {
       const g = ind.group || 'Autres';
       if (!groups.has(g)) groups.set(g, new Map());
       const rows = groups.get(g);
-      if (!rows.has(ind.key)) rows.set(ind.key, { label: ind.label || ind.key, unit: ind.unit || '', better: ind.better, values: new Array(all.length).fill(undefined) });
+      if (!rows.has(ind.key)) {
+        const row = { key: ind.key, label: ind.label || ind.key, unit: ind.unit || '', better: ind.better, values: new Array(all.length).fill(undefined) };
+        rows.set(ind.key, row);
+        byKey.set(ind.key, row);
+      }
     }
   }
   lists.forEach((list, i) => {
     for (const ind of list) {
       if (!ind || !ind.key || typeof ind.value !== 'number') continue;
-      const row = groups.get(ind.group || 'Autres')?.get(ind.key);
+      const row = byKey.get(ind.key);
       if (row) row.values[i] = ind.value;
     }
   });
-  // Keep only rows that have at least two measurements (otherwise nothing to compare).
+  return { all, groups, byKey };
+}
+
+/** Indicator key side: 'g' | 'd' | null (rom / mmt keys end with .g / .d, paired numbers with _g / _d). */
+function keySide(key) {
+  const m = /(?:\.|_)([gd])$/.exec(key);
+  return m ? m[1] : null;
+}
+
+function evolutionSection(bilan, patient, previousBilans, deps, side) {
+  const ind = collectIndicators(bilan, patient, previousBilans, deps, 4);
+  if (!ind) return [];
+  const { all, groups } = ind;
+  // Condensed: affected side only, rows with < 2 measurements dropped, stable rows folded into one line.
+  const stableByGroup = new Map();
   for (const [g, rows] of groups) {
-    for (const [k, r] of rows) if (r.values.filter(v => typeof v === 'number').length < 2) rows.delete(k);
-    if (!rows.size) groups.delete(g);
+    for (const [k, r] of rows) {
+      const nums = r.values.filter(v => typeof v === 'number');
+      const ks = keySide(k);
+      if (nums.length < 2 || ((side === 'g' || side === 'd') && ks && ks !== side)) { rows.delete(k); continue; }
+      if (nums.every(v => Math.abs(v - nums[0]) < 1e-9)) {
+        rows.delete(k);
+        if (!stableByGroup.has(g)) stableByGroup.set(g, []);
+        stableByGroup.get(g).push(r.label);
+      }
+    }
+    if (!rows.size && !stableByGroup.has(g)) groups.delete(g);
   }
   if (!groups.size) return [];
 
   const n = all.length;
   const colW = n >= 5 ? 52 : 58;
-  const widths = ['*', ...new Array(n).fill(colW), 84];
+  const widths = ['*', ...new Array(n).fill(colW), 70];
   // Each group is its own table whose header row carries the group name and the bilan columns,
   // so a group never starts orphaned at the bottom of a page and its header repeats on continuation.
   const groupHeader = (g) => [
@@ -332,6 +308,7 @@ function evolutionSection(bilan, patient, previousBilans, deps) {
   const tables = [];
   for (const [g, rows] of groups) {
     const body = [groupHeader(g)];
+    const stable = stableByGroup.get(g) || [];
     for (const r of rows.values()) {
       const nums = r.values;
       const cur = nums[n - 1];
@@ -342,6 +319,12 @@ function evolutionSection(bilan, patient, previousBilans, deps) {
         typeof cur === 'number' ? evolutionCell(ref, cur, r.unit, r.better) : { text: '' },
       ]);
     }
+    if (stable.length) {
+      const names = stable.length <= 4 ? ` : ${stable.join(', ')}` : '';
+      body.push([{ text: `${stable.length} indicateur${stable.length > 1 ? 's' : ''} stable${stable.length > 1 ? 's' : ''}${names}`, italics: true, color: COLORS.muted, fontSize: 8, colSpan: n + 2 },
+        ...Array.from({ length: n + 1 }, () => ({}))]);
+    }
+    if (body.length < 2) continue;
     tables.push({
       table: { headerRows: 1, dontBreakRows: true, keepWithHeaderRows: 1, widths, body },
       layout: tableLayout, fontSize: 9, unbreakable: body.length <= 12, margin: [0, 0, 0, 8],
@@ -349,29 +332,8 @@ function evolutionSection(bilan, patient, previousBilans, deps) {
   }
   return [
     ...keepTogether(sectionTitle('Évolution', CONTENT_W), tables),
-    { text: 'Évolution : bilan actuel comparé au plus ancien bilan affiché disposant de la mesure. Vert = amélioration, rouge = dégradation.', fontSize: 7.5, italics: true, color: COLORS.faint, margin: [0, -4, 0, 0] },
+    { text: `Évolution : bilan actuel comparé au plus ancien bilan affiché disposant de la mesure${side === 'g' || side === 'd' ? ` ; côté atteint (${side === 'g' ? 'gauche' : 'droit'}) uniquement` : ''}. Vert = amélioration, rouge = dégradation (« moins bien »).`, fontSize: 7.5, italics: true, color: COLORS.faint, margin: [0, -4, 0, 0] },
   ];
-}
-
-// ---------- signature ----------
-
-function signatureBlock(bilan, settings) {
-  const place = settings.ville ? `Fait à ${settings.ville}, le ${formatDateFR(bilan.date)}` : `Fait le ${formatDateFR(bilan.date)}`;
-  const right = [
-    { text: 'Signature du praticien', fontSize: 8.5, color: COLORS.muted },
-  ];
-  if (okImage(settings.signature)) right.push({ image: settings.signature, fit: [170, 70], margin: [0, 4, 0, 0] });
-  else right.push({ text: ' ', margin: [0, 0, 0, 46] });
-  if (settings.praticien) right.push({ text: settings.praticien, bold: true, margin: [0, 4, 0, 0] });
-  if (settings.titre) right.push({ text: settings.titre, fontSize: 8.5, color: COLORS.muted });
-  return {
-    columns: [
-      { text: place, width: '*', margin: [0, 14, 0, 0] },
-      { stack: right, width: 190 },
-    ],
-    unbreakable: true,
-    margin: [0, 24, 0, 0],
-  };
 }
 
 // ---------- closing order & synthesis ----------
@@ -388,109 +350,7 @@ function closingRank(section) {
   return 0;
 }
 
-function textOf(v) {
-  return typeof v === 'string' ? v.trim() : '';
-}
-
-function truncate(s, max) {
-  s = s.replace(/\s+/g, ' ').trim();
-  if (s.length <= max) return s;
-  const cut = s.slice(0, max);
-  const sp = cut.lastIndexOf(' ');
-  return (sp > max * 0.7 ? cut.slice(0, sp) : cut).replace(/[\s,;:.]+$/, '') + ' …';
-}
-
-/** Compact page-1 summary for the prescriber / médecin-conseil. */
-function synthesisBox(sections, data, ctx, deps, skipSection) {
-  const rows = [];
-  const visible = (section) => (section.fields || []).filter(f => {
-    const vals = data[section.id] || {};
-    try { return f && f.id && isVisible(f, vals) && isFilled(f, vals[f.id]); } catch { return false; }
-  });
-
-  // Diagnostic médical (prescription or anamnèse).
-  const DIAG_MED = /diag[a-z_ ]*m[ée]dical|pathologie/i;
-  let diagMed = '';
-  for (const s of sections) {
-    if (!s || closingRank(s) || (skipSection && s === skipSection)) continue;
-    const f = visible(s).find(f => DIAG_MED.test(f.id) || DIAG_MED.test(f.label || ''));
-    if (f) { diagMed = readableValue(f, data[s.id][f.id], ctx, deps); break; }
-  }
-  if (diagMed) rows.push(['Diagnostic médical', { text: truncate(diagMed, 220) }]);
-
-  // Current pain (EVA) and questionnaire scores.
-  const evas = [], scores = [];
-  for (const s of sections) {
-    if (!s) continue;
-    for (const f of visible(s)) {
-      const v = data[s.id][f.id];
-      if (f.type === 'eva') evas.push({ text: [`${f.label || 'EVA'} `, { text: `${fmtNum(toNumber(v), 1)}/${typeof f.max === 'number' ? f.max : 10}`, bold: true }] });
-      if (f.type === 'questionnaire') {
-        const sc = deps.SCALES && deps.SCALES[f.scale];
-        if (!sc) continue;
-        let r = null;
-        try { r = sc.compute(v.answers || {}, ctx); } catch { r = null; }
-        if (!r || typeof r.score !== 'number') continue;
-        const val = r.unit === '%' ? `${fmtNum(r.score, 1)} %`
-          : (typeof r.max === 'number' ? `${fmtNum(r.score, 1)}/${fmtNum(r.max)}` : fmtNum(r.score, 1));
-        scores.push({ text: [
-          `${sc.shortTitle || sc.title || f.label} `, { text: val, bold: true },
-          r.interpretation ? { text: ` — ${r.interpretation}`, italics: true } : '',
-          r.complete === false ? { text: ' (incomplet)', color: COLORS.muted, fontSize: 8 } : '',
-        ] });
-      }
-    }
-  }
-  if (evas.length) rows.push(['Douleur (EVA)', { text: evas.slice(0, 4).flatMap((e, i) => (i ? ['   ·   ', ...e.text] : e.text)) }]);
-  if (scores.length) rows.push(['Scores', { stack: scores.slice(0, 6) }]);
-
-  // Diagnostic kinésithérapique (truncated).
-  const diagSec = sections.find(s => s && closingRank(s) === 1);
-  if (diagSec) {
-    const parts = visible(diagSec).map(f => readableValue(f, data[diagSec.id][f.id], ctx, deps)).filter(Boolean);
-    if (parts.length) rows.push(['Diagnostic kinésithérapique', { text: truncate(parts.join(' — '), 400) }]);
-  }
-
-  // Number / frequency of sessions proposed (plan de traitement, else prescription).
-  const SEANCES = /s[ée]ance/i, FREQ = /fr[ée]quence|rythme/i;
-  const plan = sections.filter(s => s && closingRank(s) === 3);
-  const presc = sections.filter(s => s && /prescription/.test(s.id || ''));
-  let nb = '', freq = '';
-  for (const s of [...plan, ...presc]) {
-    for (const f of visible(s)) {
-      const lbl = `${f.id} ${f.label || ''}`;
-      if (!nb && SEANCES.test(lbl) && ['number', 'measure', 'text', 'select', 'radio'].includes(f.type) && !FREQ.test(lbl)) nb = readableValue(f, data[s.id][f.id], ctx, deps);
-      if (!freq && plan.includes(s) && FREQ.test(lbl)) freq = readableValue(f, data[s.id][f.id], ctx, deps);
-    }
-    if (nb) break;
-  }
-  if (nb || freq) rows.push(['Séances proposées', { text: [nb ? { text: nb, bold: true } : '', nb && freq ? '  ·  ' : '', freq] }]);
-
-  if (!rows.length) return null;
-  const width = CONTENT_W - 24;
-  return {
-    table: { widths: ['*'], body: [[{ stack: [
-      { text: 'SYNTHÈSE', fontSize: 8.5, bold: true, color: COLORS.accent, characterSpacing: 0.6, margin: [0, 0, 0, 2] },
-      grid(rows.map(([l, v]) => gridRow(l, v)), width),
-    ] }]] },
-    layout: {
-      hLineWidth: () => 0.6, vLineWidth: () => 0.6, hLineColor: () => COLORS.rule, vLineColor: () => COLORS.rule,
-      fillColor: () => '#f7f9f9',
-      paddingLeft: () => 12, paddingRight: () => 12, paddingTop: () => 7, paddingBottom: () => 6,
-    },
-    unbreakable: true,
-    margin: [0, 2, 0, 6],
-  };
-}
-
-function readableValue(field, value, ctx, deps) {
-  try {
-    const node = formatSimpleValue(field, value, ctx, deps.SCALES);
-    return flattenText(node);
-  } catch { return ''; }
-}
-
-function flattenText(node) {
+export function flattenText(node) {
   if (node == null) return '';
   if (typeof node === 'string' || typeof node === 'number') return String(node);
   if (Array.isArray(node)) return node.map(flattenText).join('');
@@ -504,65 +364,69 @@ function flattenText(node) {
 // ---------- main ----------
 
 /**
- * @param {{bilan, patient, previousBilans?, settings?}} args
- * @param {{getSectionsForBilan, SCALES?, extractIndicators?, bodyChartToSVG?}} deps
+ * @param {{bilan, patient, previousBilans?, settings?, mode?: 'complet'|'synthese', level?: number}} args
+ *   mode 'synthese' : fiche de synthèse seule (1 page) ; 'complet' (défaut) : synthèse + bilan détaillé.
+ *   level 0..3 : niveau de troncature des textes de la synthèse (voir fitSynthesisLevel).
+ * @param {{getSectionsForBilan, SCALES?, extractIndicators?, bodyChartToSVG?, nextBdkDue?}} deps
  * @returns pdfmake document definition
  */
-export function buildDocDefinition({ bilan, patient, previousBilans = [], settings = {} }, deps = {}) {
+export function buildDocDefinition({ bilan, patient, previousBilans = [], settings = {}, mode = 'complet', level = 0 }, deps = {}) {
   bilan = bilan || {};
   settings = settings || {};
   const data = bilan.data || {};
   const ctx = ctxFor(bilan, patient);
   let sections = [];
   try { sections = typeof deps.getSectionsForBilan === 'function' ? deps.getSectionsForBilan(bilan) || [] : []; } catch { sections = []; }
+  sections = sections.filter(s => s && s.id);
+  const side = affectedSide(bilan, sections, data);
 
-  // Prescription section rendered inside the patient box.
-  const prescription = sections.find(s => s && PRESCRIPTION_RE.test(s.id || ''));
-  let prescriptionRows = [];
-  if (prescription) {
-    const blocks = sectionBlocks(prescription, data[prescription.id] || {}, ctx, deps, CONTENT_W - 24);
-    if (blocks.every(b => b.table)) prescriptionRows = blocks.flatMap(b => b.table.body.map(cells => ({ cells, _len: 0 })));
-    else prescriptionRows = null;
+  // Page 1: autonomous synthesis sheet.
+  const { content: synth, shown } = buildSynthesis({ bilan, patient, previousBilans, settings, level, width: CONTENT_W }, deps, sections);
+  const content = [...synth];
+
+  if (mode !== 'synthese') {
+    // Following pages: detailed bilan, without what page 1 already printed in full.
+    const detail = [];
+    const body = [], closing = [];
+    sections.forEach((section, i) => {
+      const rank = closingRank(section);
+      if (rank) closing.push({ section, rank, i }); else body.push(section);
+    });
+    closing.sort((x, y) => x.rank - y.rank || x.i - y.i);
+    const pushSection = (section) => {
+      const hl = HIGHLIGHT_IDS.has(section.id) || HIGHLIGHT_RE.test(section.id);
+      const innerW = hl ? CONTENT_W - 22.5 : CONTENT_W;
+      const blocks = sectionBlocks(section, data[section.id] || {}, ctx, deps, innerW, shown);
+      if (!blocks.length) return;
+      const title = sectionTitle(section.title || section.id, CONTENT_W);
+      if (hl) detail.push(...keepTogether(title, [highlightBox(blocks)]));
+      else detail.push(...keepTogether(title, blocks));
+    };
+    body.forEach(pushSection);
+    const evo = evolutionSection(bilan, patient, previousBilans, deps, side);
+    let evoDone = !evo.length;
+    for (const { section, rank } of closing) {
+      if (!evoDone && rank > EVOLUTION_RANK) { detail.push(...evo); evoDone = true; }
+      pushSection(section);
+    }
+    if (!evoDone) detail.push(...evo);
+    if (detail.length) {
+      content.push({
+        pageBreak: 'before',
+        stack: [
+          { text: 'BILAN DÉTAILLÉ', fontSize: 7.5, bold: true, color: COLORS.accent, characterSpacing: 1.2 },
+          { text: [{ text: patientName(patient), bold: true }, `  ·  ${bilanTitle(bilan)}${bilan.date ? ` du ${formatDateFR(bilan.date)}` : ''}`], fontSize: 11, margin: [0, 1, 0, 0] },
+          { text: 'Annexe à la fiche de synthèse : éléments non repris en page 1.', fontSize: 8, color: COLORS.muted, margin: [0, 1, 0, 0] },
+          { canvas: [{ type: 'line', x1: 0, y1: 0, x2: CONTENT_W, y2: 0, lineWidth: 1.2, lineColor: COLORS.accent }], margin: [0, 6, 0, 0] },
+        ],
+      }, ...detail);
+    }
   }
-
-  const content = [...headerBlock(bilan, settings), patientBox(bilan, patient, prescriptionRows || [])];
-  const synth = synthesisBox(sections, data, ctx, deps, prescriptionRows && prescriptionRows.length ? prescription : null);
-  if (synth) content.push(synth);
-
-  // BDK order: bilan (anamnèse, évaluation…) -> diagnostic kiné -> objectifs -> plan de traitement
-  // -> évolution -> conclusion / message au prescripteur.
-  const body = [], closing = [];
-  sections.forEach((section, i) => {
-    if (!section || !section.id) return;
-    if (section === prescription && prescriptionRows) return;
-    const rank = closingRank(section);
-    if (rank) closing.push({ section, rank, i }); else body.push(section);
-  });
-  closing.sort((x, y) => x.rank - y.rank || x.i - y.i);
-
-  const pushSection = (section) => {
-    const hl = HIGHLIGHT_IDS.has(section.id) || HIGHLIGHT_RE.test(section.id);
-    const innerW = hl ? CONTENT_W - 22.5 : CONTENT_W;
-    const blocks = sectionBlocks(section, data[section.id] || {}, ctx, deps, innerW);
-    if (!blocks.length) return;
-    const title = sectionTitle(section.title || section.id, CONTENT_W);
-    if (hl) content.push(...keepTogether(title, [highlightBox(blocks)]));
-    else content.push(...keepTogether(title, blocks));
-  };
-  body.forEach(pushSection);
-  const evo = evolutionSection(bilan, patient, previousBilans, deps);
-  let evoDone = !evo.length;
-  for (const { section, rank } of closing) {
-    if (!evoDone && rank > EVOLUTION_RANK) { content.push(...evo); evoDone = true; }
-    pushSection(section);
-  }
-  if (!evoDone) content.push(...evo);
-
-  content.push(signatureBlock(bilan, settings));
 
   const name = patientName(patient);
-  const footerLeft = `${name} — ${bilanTitle(bilan)}${bilan.date ? ` du ${formatDateFR(bilan.date)}` : ''}`;
-  const titleMeta = `${bilanTitle(bilan)} — ${name}${bilan.date ? ` — ${formatDateFR(bilan.date)}` : ''}`;
+  const dob = patient && patient.dateNaissance ? ` (${patient.sexe === 'F' ? 'née' : patient.sexe === 'M' ? 'né' : 'né(e)'} le ${formatDateFR(patient.dateNaissance)})` : '';
+  const footerLeft = `${name}${dob} — ${bilanTitle(bilan)}${bilan.date ? ` du ${formatDateFR(bilan.date)}` : ''}`;
+  const titleMeta = `${mode === 'synthese' ? 'Fiche de synthèse' : bilanTitle(bilan)} — ${name}${bilan.date ? ` — ${formatDateFR(bilan.date)}` : ''}`;
 
   return {
     pageSize: 'A4',
@@ -571,13 +435,13 @@ export function buildDocDefinition({ bilan, patient, previousBilans = [], settin
     info: {
       title: titleMeta,
       author: settings.praticien || settings.nomCabinet || 'KinéBilan',
-      subject: 'Bilan diagnostic kinésithérapique',
+      subject: 'Bilan-diagnostic kinésithérapique',
       creator: 'KinéBilan',
       producer: 'KinéBilan (pdfmake)',
     },
     content,
     footer: (currentPage, pageCount) => ({
-      margin: [PAGE_MARGINS[0], 14, PAGE_MARGINS[2], 0],
+      margin: [PAGE_MARGINS[0], 10, PAGE_MARGINS[2], 0],
       stack: [
         { canvas: [{ type: 'line', x1: 0, y1: 0, x2: CONTENT_W, y2: 0, lineWidth: 0.4, lineColor: COLORS.rule }] },
         {
@@ -585,14 +449,27 @@ export function buildDocDefinition({ bilan, patient, previousBilans = [], settin
             { text: footerLeft, width: '*' },
             { text: `Page ${currentPage} / ${pageCount}`, width: 'auto', alignment: 'right' },
           ],
-          fontSize: 8, color: COLORS.muted, margin: [0, 4, 0, 0],
+          fontSize: 7.5, color: COLORS.muted, margin: [0, 3, 0, 0],
         },
-        { text: 'Document confidentiel — données de santé', fontSize: 7, color: COLORS.faint, margin: [0, 1, 0, 0] },
+        { text: 'Document confidentiel — données de santé', fontSize: 6.8, color: COLORS.faint, margin: [0, 1, 0, 0] },
       ],
     }),
     pageBreakBefore: (node, followingNodesOnPage) => headingBreak(node, followingNodesOnPage),
-    defaultStyle: { font: 'Roboto', fontSize: 9.5, lineHeight: 1.2, color: COLORS.text },
+    defaultStyle: { font: 'Roboto', fontSize: 9.2, lineHeight: 1.18, color: COLORS.text },
   };
+}
+
+/**
+ * Smallest truncation level whose synthesis fits on one page.
+ * countPages(docDefinition) -> Promise<number> renders the document (browser or Node).
+ */
+export async function fitSynthesisLevel(args, deps, countPages) {
+  for (let level = 0; level < SYNTHESIS_LEVELS; level++) {
+    let pages = 1;
+    try { pages = await countPages(buildDocDefinition({ ...args, mode: 'synthese', level }, deps)); } catch { return level; }
+    if (pages <= 1) return level;
+  }
+  return SYNTHESIS_LEVELS - 1;
 }
 
 /** Removes svg / image nodes (used as a fallback if rendering fails on them). */

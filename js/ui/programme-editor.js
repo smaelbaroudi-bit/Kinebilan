@@ -297,7 +297,8 @@ export async function renderProgrammeEditor(container, { bilanId, onExit, onPdf 
                   added
                     ? h('span', { class: 'chip chip-sm chip-success pe-added' }, '✓ Ajouté')
                     : h('button', { type: 'button', class: 'btn btn-sm pe-add-btn', 'aria-label': `Ajouter ${ex?.title || s.exerciseId}`,
-                        onclick: () => { addExercise(s.exerciseId, s.dosage); scheduleSave(); renderAll(); } }, '+ Ajouter'));
+                        onclick: () => { addExercise(s.exerciseId, s.dosage); scheduleSave(); renderAll(); } }, '+ Ajouter'),
+                  added ? null : proWarning(ex?.contraindications, s.warnings, { compact: true }));
               })),
               pending.length > 1 ? h('button', { type: 'button', class: 'btn btn-block pe-add-all', onclick: () => {
                 const n = addSuggestions(pending);
@@ -354,6 +355,25 @@ export async function renderProgrammeEditor(container, { bilanId, onExit, onPdf 
       h(cls === 'pe-steps' ? 'ol' : 'ul', {}, arr.map(t => h('li', {}, t)))) : null;
   }
 
+  function variantsBlock(v) {
+    if (!v || (!v.easier && !v.harder)) return null;
+    return h('div', { class: 'pe-detail pe-variants' }, h('div', { class: 'pe-detail-title' }, 'Variantes'),
+      v.easier ? h('p', {}, h('span', { class: 'pe-var-tag pe-var-easy' }, 'Plus facile'), ' ', v.easier) : null,
+      v.harder ? h('p', {}, h('span', { class: 'pe-var-tag pe-var-hard' }, 'Plus difficile'), ' ', v.harder) : null);
+  }
+  // Practitioner-only warning (contre-indications, avertissements de suggestion) — never printed.
+  function proWarning(contra, warnings, { compact = false } = {}) {
+    const ci = (contra || []).filter(Boolean);
+    const w = (warnings || []).filter(Boolean);
+    if (!ci.length && !w.length) return null;
+    return h('div', { class: `pe-pro-warn${compact ? ' is-compact' : ''}` },
+      h('div', { class: 'pe-detail-title' }, h('span', { 'aria-hidden': 'true' }, '⚠ '),
+        compact ? 'À vérifier — praticien, non imprimé' : 'Contre-indications — praticien, non imprimé'),
+      h('ul', {},
+        w.map(t => h('li', { class: 'pe-warn-item' }, t)),
+        ci.map(t => h('li', {}, compact ? 'CI : ' : '', t))));
+  }
+
   function detailsPanel(item, info, titleEl) {
     if (info.custom) {
       const t = h('input', { class: 'input', type: 'text', value: item.custom.title, placeholder: "Nom de l'exercice", oninput: e => {
@@ -375,7 +395,8 @@ export async function renderProgrammeEditor(container, { bilanId, onExit, onPdf 
       info.position ? h('div', { class: 'pe-detail' }, h('div', { class: 'pe-detail-title' }, 'Position de départ'), h('p', {}, info.position)) : null,
       textList('Consignes', info.instructions, 'pe-steps'),
       textList('Précautions', info.precautions, 'pe-precautions'),
-      textList('Contre-indications (praticien, non imprimé)', info.contraindications, 'pe-contra'));
+      variantsBlock(info.variants),
+      proWarning(info.contraindications));
   }
 
   function move(index, delta, focusSel) {
@@ -500,6 +521,8 @@ export async function renderProgrammeEditor(container, { bilanId, onExit, onPdf 
           ex.position ? h('p', { class: 'small' }, h('strong', {}, 'Position : '), ex.position) : null,
           textList('Consignes', ex.instructions, 'pe-steps'),
           textList('Précautions', ex.precautions, 'pe-precautions'),
+          variantsBlock(ex.variants),
+          proWarning(ex.contraindications),
           ex.dosage ? h('p', { class: 'small muted' }, 'Dosage par défaut : ', formatDosage(ex.dosage) || '—') : null);
         li.append(details);
         main.setAttribute('aria-expanded', 'true');

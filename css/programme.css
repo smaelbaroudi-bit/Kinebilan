@@ -24,6 +24,8 @@
   padding: var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-sm);
   background: var(--color-surface);
 }
+.pe-sugg { flex-wrap: wrap; }
+.pe-sugg > .pe-pro-warn { flex: 1 0 100%; margin-top: 0; }
 .pe-sugg.is-added { background: var(--color-surface-2); border-style: dashed; }
 .pe-sugg-main { flex: 1; min-width: 0; }
 .pe-sugg-title { font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; }
@@ -73,8 +75,20 @@ textarea.input.pe-ta { min-height: 64px; overflow: hidden; line-height: 1.4; }
 .pe-detail ol, .pe-detail ul { margin: 0; padding-left: 1.3em; display: grid; gap: 2px; }
 .pe-precautions { background: var(--color-warning-soft); border-radius: var(--radius-sm); padding: var(--space-2) var(--space-3); }
 .pe-precautions .pe-detail-title { color: var(--color-warning); }
-.pe-contra { border-left: 3px solid var(--color-danger); padding-left: var(--space-3); }
-.pe-contra .pe-detail-title { color: var(--color-danger); }
+.pe-variants p { margin: 0 0 var(--space-1); }
+.pe-var-tag { display: inline-block; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 0 8px; margin-right: 2px; }
+.pe-var-easy { background: var(--color-success-soft); color: var(--color-success); }
+.pe-var-hard { background: var(--color-primary-soft); color: var(--color-primary); }
+/* Practitioner-only warnings: orange, never printed */
+.pe-pro-warn {
+  border: 1px solid var(--color-warning); border-left-width: 4px; border-radius: var(--radius-sm);
+  background: var(--color-warning-soft); padding: var(--space-2) var(--space-3); font-size: 14px;
+}
+.pe-pro-warn .pe-detail-title { color: var(--color-warning); margin-bottom: 2px; }
+.pe-pro-warn ul { margin: 0; padding-left: 1.2em; display: grid; gap: 2px; }
+.pe-pro-warn .pe-warn-item { font-weight: 600; }
+.pe-pro-warn.is-compact { margin-top: var(--space-2); padding: var(--space-1) var(--space-2); font-size: 12.5px; line-height: 1.35; }
+.pe-pro-warn.is-compact .pe-detail-title { font-size: 11.5px; text-transform: none; letter-spacing: 0; }
 
 .pe-add-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
 .pe-add-row .btn { color: var(--color-primary); border-style: dashed; }

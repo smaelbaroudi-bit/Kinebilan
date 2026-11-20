@@ -1,12 +1,12 @@
 import { opts } from '../helpers.js';
 
 const ROM = [
-  { id: 'flexion', label: 'Antépulsion (flexion)', norm: 180 },
+  { id: 'flexion', label: 'Antépulsion / élévation antérieure (flexion)', norm: 180 },
   { id: 'extension', label: 'Rétropulsion (extension)', norm: 60 },
   { id: 'abduction', label: 'Abduction', norm: 180 },
-  { id: 're1', label: 'Rotation externe coude au corps (RE1)', norm: 60 },
-  { id: 're2', label: 'Rotation externe à 90° d\'abduction (RE2)', norm: 90 },
-  { id: 'ri2', label: 'Rotation interne à 90° d\'abduction (RI2)', norm: 70 },
+  { id: 're1', label: 'Rotation latérale coude au corps (RL1 / RE1)', norm: 60 },
+  { id: 're2', label: 'Rotation latérale à 90° d\'abduction (RL2 / RE2)', norm: 90 },
+  { id: 'ri2', label: 'Rotation médiale à 90° d\'abduction (RM2 / RI2)', norm: 70 },
 ];
 
 const RI_LEVELS = opts([
@@ -22,13 +22,16 @@ export default {
     {
       id: 'epaule_amplitudes',
       title: 'Épaule — Amplitudes',
+      description: 'Mobilité si autorisée : passive (P) et active contre pesanteur (A). Un mouvement laissé vide est considéré comme non recherché (NR).',
       fields: [
         { id: 'actives', type: 'rom', label: 'Amplitudes actives', shortLabel: 'actif', bilateral: true, movements: ROM },
         { id: 'passives', type: 'rom', label: 'Amplitudes passives', shortLabel: 'passif', bilateral: true, movements: ROM },
-        { id: 'ri_main_dos_g', type: 'select', label: 'Rotation interne main-dos G (niveau atteint)', options: RI_LEVELS },
-        { id: 'ri_main_dos_d', type: 'select', label: 'Rotation interne main-dos D (niveau atteint)', options: RI_LEVELS },
+        { id: 'ri_main_dos_g', type: 'select', label: 'Rotation médiale main-dos G (niveau atteint)', pdfLabel: 'RM main-dos G', options: RI_LEVELS },
+        { id: 'ri_main_dos_d', type: 'select', label: 'Rotation médiale main-dos D (niveau atteint)', pdfLabel: 'RM main-dos D', options: RI_LEVELS },
         { id: 'arc_douloureux', type: 'bool', label: 'Arc douloureux (60–120° d\'abduction)' },
-        { id: 'rythme', type: 'textarea', label: 'Rythme scapulo-huméral, dyskinésie scapulaire', rows: 2 },
+        { id: 'rythme', type: 'textarea', label: 'Rythme scapulo-huméral, dyskinésie scapulaire', pdfLabel: 'Rythme scapulo-huméral', rows: 2 },
+        { id: 'non_recherche', type: 'text', label: 'Mouvements non recherchés (NR) ou non autorisés', pdfLabel: 'Non recherchés (NR)',
+          placeholder: 'ex. RL2 non autorisée (consignes chirurgicales)' },
       ],
     },
     {
@@ -46,6 +49,12 @@ export default {
           { id: 'trapeze_inf', label: 'Trapèze inférieur' },
           { id: 'biceps', label: 'Biceps brachial' },
         ] },
+        { id: 'tonicite', type: 'checkboxes', label: 'Tonicité', options: opts([
+          ['normale', 'Normale'], ['hypotonie', 'Hypotonie (H)'], ['contractures', 'Contractures (C)'],
+        ]) },
+        { id: 'tonicite_localisation', type: 'text', label: 'Tonicité : localisation (hypotonie, contractures)', pdfLabel: 'Localisation (tonicité)',
+          placeholder: 'ex. C trapèze supérieur, H deltoïde', showIf: { field: 'tonicite', notEmpty: true } },
+        { id: 'endurance', type: 'text', label: 'Endurance musculaire', placeholder: 'ex. fatigue après 2 min bras en élévation' },
       ],
     },
     {

@@ -9,6 +9,15 @@ export default {
       id: 'lombaire_mobilite',
       title: 'Rachis lombaire — Mobilité',
       fields: [
+        { id: 'amplitudes_sagittales', type: 'rom', label: 'Amplitudes lombaires sagittales (inclinomètre, actives)', shortLabel: 'lombaire',
+          bilateral: false, help: 'Facultatif : mesure à l\'inclinomètre (double inclinométrie). Normes indicatives (AMA Guides).', movements: [
+            { id: 'flexion', label: 'Flexion lombaire', norm: 60 },
+            { id: 'extension', label: 'Extension lombaire', norm: 25 },
+          ] },
+        { id: 'amplitudes_laterales', type: 'rom', label: 'Inclinaisons lombaires (inclinomètre, actives)', shortLabel: 'lombaire',
+          bilateral: true, movements: [
+            { id: 'inclinaison', label: 'Inclinaison latérale lombaire', norm: 25 },
+          ] },
         { id: 'dds', type: 'number', label: 'Distance doigts-sol', unit: 'cm', min: -30, max: 80, step: 1, better: 'lower',
           help: 'Valeur négative si les doigts dépassent le niveau du sol (sur une marche).',
           interpret: v => (v <= 0 ? 'Flexion globale complète' : v <= 10 ? 'Légère limitation' : v <= 25 ? 'Limitation modérée' : 'Limitation importante') },
@@ -19,8 +28,8 @@ export default {
         { id: 'extension', type: 'select', label: 'Extension', options: opts([
           ['complete', 'Complète, indolore'], ['limitee', 'Limitée'], ['douloureuse', 'Douloureuse'], ['limitee_douloureuse', 'Limitée et douloureuse'],
         ]) },
-        { id: 'mouvements_repetes', type: 'textarea', label: 'Mouvements répétés / préférence directionnelle (centralisation, périphérisation)', rows: 2 },
-        { id: 'schema_douleur', type: 'textarea', label: 'Schéma de mobilité (étoile de Maigne, arc douloureux)', rows: 2 },
+        { id: 'mouvements_repetes', type: 'textarea', label: 'Mouvements répétés / préférence directionnelle (centralisation, périphérisation)', pdfLabel: 'Préférence directionnelle', rows: 2 },
+        { id: 'schema_douleur', type: 'textarea', label: 'Schéma de mobilité (étoile de Maigne, arc douloureux)', pdfLabel: 'Schéma de mobilité', rows: 2 },
       ],
     },
     {

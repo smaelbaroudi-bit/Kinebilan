@@ -358,7 +358,7 @@ export const MEMBRE_SUPERIEUR_EXERCISES = [
     level: 1,
     position: 'Debout ou assis, bras tendu devant vous, paume vers le sol.',
     instructions: [
-      'Avec l’autre main, pliez doucement le poignet vers le bas.',
+      'Avec l’autre main, pliez doucement le poignet vers le bas, en l’orientant légèrement vers le petit doigt.',
       'Gardez le coude tendu.',
       'Vous devez sentir un étirement doux sur le dessus de l’avant-bras.',
       'Tenez en respirant calmement.',
@@ -366,7 +366,7 @@ export const MEMBRE_SUPERIEUR_EXERCISES = [
     dosage: { sets: 3, holdSec: 30, perDay: 2, side: '' },
     precautions: ['L’étirement doit rester doux et ne pas réveiller la douleur du coude.'],
     contraindications: ['Tendinopathie très irritable en phase aiguë'],
-    targets: { movements: ['flexion'], functions: ['douleur'] },
+    targets: { movements: ['flexion', 'inc_ulnaire'], functions: ['douleur'] },
     variants: {
       easier: 'Gardez le coude légèrement plié.',
       harder: 'Fermez le poing avant de plier le poignet.',

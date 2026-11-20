@@ -5,7 +5,7 @@ Priorités : **B** bloquante · **M** majeure · **m** mineure · **C** cosméti
 | ID | Prio | Écran / composant | Description | Source | État |
 |---|---|---|---|---|---|
 | A-001 | m | Programme — suggestions | Contre-indications affichées deux fois (liste `warnings` + « CI : … ») | Test d'intégration du chef de projet | Ouvert |
-| A-002 | M | PDF programme patient | Trop de blancs : 7 exercices = 6 pages, une page à moitié vide ; viser 2 exercices par page | Revue visuelle | Ouvert |
+| A-002 | M | PDF programme patient | Trop de blancs : 7 exercices = 6 pages, une page à moitié vide ; viser 2 exercices par page | Revue visuelle | **Corrigé** (4 pages) |
 | A-003 | M | PDF bilan | Refonte page 1 en fiche de synthèse autonome (contenu HAS/NGAP), export « synthèse seule » | Utilisateur | Planifié |
 | A-004 | m | PDF bilan | Libellés trop longs, tableau d'évolution à condenser (côté atteint, lignes stables masquées) | Expert métier | Planifié |
 | A-005 | m | Bilan / suggestion | Raideur lombaire (DDS, Schober) sans exercice correspondant | Agent IA | **Corrigé** (inclinaison majeur-sol non lue : à faire) |

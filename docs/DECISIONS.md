@@ -27,3 +27,7 @@
 | 19/11/2026 | Nombre d'exercices suggérés | IA : 8. Expert métier : 3 à 6 pour l'adhésion | 6 par défaut, le praticien peut en ajouter |
 | 19/11/2026 | Recommandations de trame BDK (synthèse autonome p.1, bilan final structuré, n° sécu/médecin traitant, accès direct, STarT Back, Romberg…) | Expert métier | Planifiées en phase 6, après intégration |
 | 19/11/2026 | Fiche de synthèse HAS 2013 (épaule) fournie par l'utilisateur, jugée peu claire | Utilisateur : « à améliorer +++ » | Reprendre son contenu (traitement effectué, évolution inattendue, douleur contrôlée, AVQ, projet thérapeutique) dans une présentation redessinée ; page 1 = fiche de synthèse autonome + export « synthèse seule » |
+| 20/11/2026 | Import en fusion : un patient supprimé réapparaît si on réimporte une ancienne sauvegarde | Optimisation : signaler ; Sécurité : RGPD | V1 : comportement conservé et expliqué dans l'app ; suppressions mémorisées (tombstones) en V2 |
+| 20/11/2026 | pdfmake chargé à la demande ; mise à jour SW sur confirmation (« Recharger ») ; CACHE_VERSION = hash | Optimisation | Adopté (1er chargement 3G lente : 25,7 s → 8,9 s) |
+
+| v0.9 (V1 complète avant recette finale) | voir git log (merge optim-v1) | Tests node 27/27 |

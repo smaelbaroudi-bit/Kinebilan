@@ -5,8 +5,8 @@ export const COLORS = {
   accent: '#0f766e',
   accentLight: '#e8f3f1',
   text: '#1f2933',
-  muted: '#5f6b76',
-  faint: '#8a949d',
+  muted: '#4b5560',
+  faint: '#6f7a83',
   rule: '#d5dcdf',
   ruleLight: '#e6eaec',
   headFill: '#eef4f3',
@@ -154,8 +154,6 @@ export function formatQuestionnaire(field, value, ctx, scales) {
   if (res && res.interpretation) parts.push({ text: ` — ${res.interpretation}`, italics: true });
   if (res && res.complete === false) parts.push({ text: '  (incomplet)', color: COLORS.muted, italics: true, fontSize: 8.5 });
   const stack = [{ text: parts }];
-  const title = scale.title || scale.shortTitle;
-  if (title && title !== field.label) stack.push({ text: title, fontSize: 8, color: COLORS.faint, margin: [0, 1, 0, 0] });
   return { stack };
 }
 
@@ -244,6 +242,8 @@ export function formatSideTable(field, value) {
     const e = entries[id];
     known.add(id);
     if (!e || typeof e !== 'object' || !['g', 'd', 'v'].some(k => !isBlank(e[k]))) return;
+    // A test that was not performed (NT on every side) has no place in the PDF.
+    if (field.type === 'tests' && ['g', 'd', 'v'].every(k => isBlank(e[k]) || e[k] === 'nt')) return;
     // Fallback: show v in a single column, or g/d if present even on a non-bilateral field.
     const useBilateral = bilateral || !isBlank(e.g) || !isBlank(e.d);
     const cells = useBilateral ? [e.g, e.d] : [e.v];
@@ -262,7 +262,7 @@ export function formatSideTable(field, value) {
     if (field.type === 'rom') row.push({ text: typeof norm === 'number' ? `${fmtNum(norm)}°` : '', alignment: 'center', color: COLORS.muted });
     rows.push(row);
   };
-  for (const d of (Array.isArray(defs) ? defs : [])) if (d && d.id) pushRow(d.id, d.label || d.id, d.norm);
+  for (const d of (Array.isArray(defs) ? defs : [])) if (d && d.id) pushRow(d.id, d.pdfLabel || d.label || d.id, d.norm);
   for (const id of Object.keys(entries)) if (!known.has(id)) pushRow(id, id, undefined);
   if (!rows.length) return null;
 

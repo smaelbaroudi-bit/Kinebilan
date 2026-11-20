@@ -181,10 +181,13 @@ export function createSignaturePad(value /* dataURL|'' */, onChange) // -> HTMLE
 ### Agent E — `js/pdf/generate.js`
 
 ```js
-export async function generateBilanPdf({ bilan, patient, previousBilans /* bilans antérieurs du patient, triés */, settings })
+export async function generateBilanPdf({ bilan, patient, previousBilans /* bilans antérieurs du patient, triés */, settings, mode = 'complet' })
+// mode 'complet' : page 1 = fiche de synthèse (NGAP/HAS, une page) + pages suivantes = bilan détaillé (sans redite de la page 1).
+// mode 'synthese' : fiche de synthèse seule, une page A4 (envoi au prescripteur / médecin traitant).
+// La synthèse est ajustée automatiquement pour tenir sur une page (troncature des textes longs, marque « […] »).
 // -> Promise<Blob> (application/pdf). Importe getSectionsForBilan, SCALES, extractIndicators, bodyChartToSVG.
 export async function sharePdf(blob, filename)   // navigator.share({files}) si possible sinon téléchargement / ouverture
-export function pdfFilename(bilan, patient)      // ex. 'Bilan_initial_DUPONT_Jean_2026-11-19.pdf'
+export function pdfFilename(bilan, patient, mode = 'complet') // 'Bilan_initial_DUPONT_Jean_2026-11-19.pdf' ; mode 'synthese' : 'Synthese_bilan_initial_…'
 ```
 
 ### Agent A — routeur (`js/app.js`)

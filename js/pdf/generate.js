@@ -1,11 +1,11 @@
 // PDF generation (pdfmake 0.2, global window.pdfMake) + sharing helpers.
-import { buildDocDefinition, stripGraphics } from './build.js';
+import { buildDocDefinition, fitSynthesisLevel, stripGraphics } from './build.js';
 
 export { buildDocDefinition };
 
 async function loadDeps() {
   const schema = await import('../schema/index.js');
-  const deps = { getSectionsForBilan: schema.getSectionsForBilan, SCALES: schema.SCALES || {} };
+  const deps = { getSectionsForBilan: schema.getSectionsForBilan, SCALES: schema.SCALES || {}, nextBdkDue: schema.nextBdkDue };
   try { deps.extractIndicators = (await import('../schema/indicators.js')).extractIndicators; } catch (e) { console.warn('indicators indisponibles', e); }
   try { deps.bodyChartToSVG = (await import('../ui/bodychart.js')).bodyChartToSVG; } catch (e) { console.warn('bodychart indisponible', e); }
   return deps;
@@ -19,11 +19,28 @@ function toBlob(doc) {
   });
 }
 
-/** -> Promise<Blob> (application/pdf) */
-export async function generateBilanPdf({ bilan, patient, previousBilans = [], settings = {} }) {
+/** Page count of a document definition (renders it once; the footer receives pageCount). */
+function countPages(doc) {
+  return new Promise((resolve, reject) => {
+    let pages = 0;
+    const probe = { ...doc, footer: (c, n) => { pages = n; return doc.footer(c, n); } };
+    try { window.pdfMake.createPdf(probe).getBuffer(() => resolve(pages)); } catch (e) { reject(e); }
+  });
+}
+
+/**
+ * -> Promise<Blob> (application/pdf)
+ * mode : 'complet' (défaut) = fiche de synthèse (page 1) + bilan détaillé ;
+ *        'synthese' = fiche de synthèse seule, une page A4 (envoi au médecin, NGAP).
+ * La fiche de synthèse est ajustée pour tenir sur une page (textes longs tronqués, « voir bilan détaillé »).
+ */
+export async function generateBilanPdf({ bilan, patient, previousBilans = [], settings = {}, mode = 'complet' }) {
   if (!window.pdfMake || !window.pdfMake.createPdf) throw new Error('pdfmake non chargé');
   const deps = await loadDeps();
-  const doc = buildDocDefinition({ bilan, patient, previousBilans, settings }, deps);
+  const args = { bilan, patient, previousBilans, settings, mode: mode === 'synthese' ? 'synthese' : 'complet' };
+  let level = 0;
+  try { level = await fitSynthesisLevel(args, deps, countPages); } catch (e) { console.warn('Ajustement de la synthèse impossible', e); }
+  const doc = buildDocDefinition({ ...args, level }, deps);
   try {
     return await toBlob(doc);
   } catch (e) {
@@ -41,8 +58,8 @@ function strip(s) {
 }
 
 /** ex. 'Bilan_initial_DUPONT_Jean_2026-11-19.pdf' */
-export function pdfFilename(bilan, patient) {
-  const parts = ['Bilan', strip(bilan && bilan.type) || 'kine',
+export function pdfFilename(bilan, patient, mode = 'complet') {
+  const parts = [mode === 'synthese' ? 'Synthese_bilan' : 'Bilan', strip(bilan && bilan.type) || 'kine',
     strip(patient && patient.nom).toUpperCase(), strip(patient && patient.prenom),
     (bilan && /^\d{4}-\d{2}-\d{2}$/.test(bilan.date || '')) ? bilan.date : ''];
   return parts.filter(Boolean).join('_') + '.pdf';

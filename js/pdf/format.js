@@ -1,5 +1,6 @@
 // Field value -> pdfmake content helpers (pure, no DOM, testable under Node).
 import { formatDateFR } from '../utils.js';
+import { isFieldVisible } from '../schema/helpers.js';
 
 export const COLORS = {
   accent: '#0f766e',
@@ -93,21 +94,9 @@ export function isFilled(field, value) {
   }
 }
 
-/** Evaluates field.showIf against the section values (hidden fields are not printed). */
+/** Evaluates field.showIf against the section values (hidden fields are not printed) — same rule as the form. */
 export function isVisible(field, sectionValues) {
-  const cond = field.showIf;
-  if (!cond || !cond.field) return true;
-  const other = sectionValues ? sectionValues[cond.field] : undefined;
-  if (cond.notEmpty) {
-    if (isBlank(other)) return false;
-    if (Array.isArray(other) && !other.length) return false;
-  }
-  if ('equals' in cond) {
-    const wanted = Array.isArray(cond.equals) ? cond.equals : [cond.equals];
-    const have = Array.isArray(other) ? other : [other];
-    return have.some(h => wanted.some(w => w === h || String(w) === String(h)));
-  }
-  return true;
+  return isFieldVisible(field, sectionValues);
 }
 
 export function fieldKind(field) {

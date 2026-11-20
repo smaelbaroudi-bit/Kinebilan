@@ -23,11 +23,11 @@ génération PDF bilan (27 ko) et PDF programme (61 ko) sans erreur console. Rec
 
 | ID | Prio | Résumé | Assigné à | État |
 |---|---|---|---|---|
-| QA-001 | M | PNG corrompu (logo/signature) → génération PDF bilan bloquée ; passe la validation d'import | PDF bilan + Frontend (validation import) | Ouvert |
-| QA-002 | M | Motif très long tronqué / motif et diagnostic absents du PDF | PDF bilan | Ouvert |
-| QA-003 | m | Mot sans espace très long déborde de l'encadré patient | PDF bilan | Ouvert |
-| QA-004 | m | « Diagnostic médical » de la synthèse pris dans un autre module | PDF bilan | Ouvert |
-| QA-005 | m | Champs masqués (showIf) repris dans le tableau d'évolution | PDF bilan / indicateurs | Ouvert |
+| QA-001 | M | PNG corrompu (logo/signature) → génération PDF bilan bloquée ; passe la validation d'import | PDF bilan + Frontend (validation import) | **Corrigé** |
+| QA-002 | M | Motif très long tronqué / motif et diagnostic absents du PDF | PDF bilan | **Corrigé** |
+| QA-003 | m | Mot sans espace très long déborde de l'encadré patient | PDF bilan | **Corrigé** |
+| QA-004 | m | « Diagnostic médical » de la synthèse pris dans un autre module | PDF bilan | **Corrigé** |
+| QA-005 | m | Champs masqués (showIf) repris dans le tableau d'évolution | PDF bilan / indicateurs | **Corrigé** |
 | QA-006 | m | Perte aléatoire d'un champ des réglages en saisie rapide | Frontend | Ouvert |
 | QA-007 | m | Signature non validée perdue sans avertissement | Frontend | Ouvert |
 | QA-008 | m | Saisie perdue si fermeture < 600 ms | Frontend | Ouvert |
@@ -40,3 +40,17 @@ génération PDF bilan (27 ko) et PDF programme (61 ko) sans erreur console. Rec
 | QA-015 | m | Recherche « oedipe » ne trouve pas « Œdipe » | Frontend | Ouvert |
 | QA-016 | C | Numérotation en double dans les questionnaires | Frontend | Ouvert |
 | QA-017 | C | Âge masqué si nom de patient long | Frontend | Ouvert |
+
+## Revue optimisation (rapport : `docs/rapports/optimisation-v1.md`)
+
+| ID | Prio | Résumé | État |
+|---|---|---|---|
+| OPT-1 | M | pdfmake (1 Mo) chargé au démarrage : liste à 25,7 s en 3G lente au lieu de 8,8 s → chargement à la demande | Planifié (après Frontend) |
+| OPT-2 | M | Mise à jour du service worker : versions mélangées pendant la transition → bandeau « Nouvelle version — Recharger » | Planifié |
+| OPT-3 | m | CACHE_VERSION calculée automatiquement (hash du contenu) | Planifié |
+| OPT-4 | m | 19 fichiers téléchargés deux fois au premier chargement ; icônes PNG lourdes (25 % du poids) | Planifié |
+| OPT-5 | m | `formatDosage` en double (l'éditeur ignore le repos) ; logique showIf dupliquée dans le formulaire | Planifié |
+| OPT-6 | m | Aucun test automatisé versionné → petits tests node (scores, indicateurs, nextBdkDue, chiffrement) | Planifié |
+| OPT-7 | m | Liste patients charge tous les bilans complets (1 s pour 600 bilans) | Planifié |
+| OPT-8 | m | Import en fusion : un patient supprimé réapparaît si on réimporte une ancienne sauvegarde | À arbitrer |
+| OPT-9 | C | PDF complet 12 modules : 9 s (6 rendus pour ajuster la synthèse) — acceptable en V1 | Accepté |

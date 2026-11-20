@@ -1,5 +1,6 @@
 // Patient exercise programme PDF (pdfmake 0.2, global window.pdfMake).
 import { stripGraphics } from './build.js';
+import { renderPdf, sanitizeSettingsImages } from './images.js';
 import { buildProgrammeDoc, programmeFilename, formatDosage } from './programme-build.js';
 
 export { buildProgrammeDoc, programmeFilename, formatDosage };
@@ -20,19 +21,13 @@ async function loadDeps() {
 }
 
 /** pdfmake never calls back on some rendering errors (e.g. a corrupt image): give up after a delay. */
-function toBlob(doc, timeoutMs = 20000) {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('Délai de génération du PDF dépassé')), timeoutMs);
-    try {
-      window.pdfMake.createPdf(doc).getBlob(blob => { clearTimeout(timer); resolve(blob); });
-    } catch (e) { clearTimeout(timer); reject(e); }
-  });
-}
+const toBlob = (doc) => renderPdf(doc, 'getBlob');
 
 /** -> Promise<Blob> (application/pdf) */
 export async function generateProgrammePdf({ bilan, patient, settings = {} }) {
   if (!window.pdfMake || !window.pdfMake.createPdf) throw new Error('pdfmake non chargé');
   const deps = await loadDeps();
+  settings = await sanitizeSettingsImages(settings);
   const doc = buildProgrammeDoc({ bilan, patient, settings }, deps);
   try {
     return await toBlob(doc);

@@ -10,6 +10,7 @@
 // - questionnaire : uniquement si compute().complete ; unit = celle du score, better = scale.better.
 
 import { getSectionsForBilan, SCALES } from './index.js';
+import { isFieldVisible } from './helpers.js';
 
 const SIDE = { g: 'G', d: 'D', v: '' };
 const isNum = v => typeof v === 'number' && Number.isFinite(v);
@@ -47,6 +48,7 @@ export function extractIndicators(bilan, ctx) {
     for (const field of section.fields) {
       const v = values[field.id];
       if (v === undefined || v === null || v === '') continue;
+      if (!isFieldVisible(field, values)) continue; // hidden by showIf: stale value, not an indicator
       const base = `${section.id}.${field.id}`;
 
       switch (field.type) {

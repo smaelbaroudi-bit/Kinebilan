@@ -1,9 +1,10 @@
 // Page 1 « Fiche de synthèse du bilan-diagnostic kinésithérapique » (NGAP / HAS), autonome, une page A4.
 // Pure (no DOM): testable under Node. Content adapts to the bilan type (initial vs intermédiaire / final).
 import { formatDateFR, ageFromBirthdate, BILAN_TYPES } from '../utils.js';
+import { okImage } from './images.js';
 import { COLORS, fmtNum, toNumber, isFilled, isVisible, optionLabel, formatSimpleValue } from './format.js';
 import {
-  patientName, ctxFor, okImage, fmtIndicator, fmtDiff, arrow, flattenText, shortDate, SHORT_TYPES, collectIndicators,
+  patientName, ctxFor, fmtIndicator, fmtDiff, arrow, flattenText, shortDate, SHORT_TYPES, collectIndicators,
 } from './build.js';
 
 const SEXES = { F: 'Femme', M: 'Homme' };
@@ -143,9 +144,9 @@ export function buildSynthesis({ bilan, patient, previousBilans = [], settings =
   if (presc.length === 1) presc.push(small('—', { color: COLORS.faint }));
 
   const motif = [capLabel('MOTIF ET DIAGNOSTIC MÉDICAL')];
-  const dm = clipped('prescription', 'diagnostic_medical', Math.min(L.chars, 170));
+  const dm = clipped('prescription', 'diagnostic_medical', Math.min(L.chars, 200));
   if (dm) motif.push({ ...dm, fontSize: 8, bold: true });
-  const mo = clipped('prescription', 'motif', Math.min(L.chars, 150));
+  const mo = clipped('prescription', 'motif', Math.min(L.chars, 260));
   if (mo) motif.push({ ...mo, fontSize: 8 });
   const side0 = affectedSide(bilan, sections, data);
   if (side0) motif.push(small([{ text: 'Côté atteint : ', color: COLORS.muted }, { text: side0 === 'g' ? 'gauche' : side0 === 'd' ? 'droit' : 'bilatéral', bold: true }]));
@@ -419,7 +420,9 @@ export function buildSynthesis({ bilan, patient, previousBilans = [], settings =
   rubric(suivi ? 'Conclusion et propositions' : 'Conclusion', concl);
 
   // ---- signature ----
-  const nb = nextBdk();
+  // No reminder on a final bilan that ends the treatment.
+  const ends = bilan.type === 'final' && [].concat(raw('conclusion', 'propositions') || []).includes('arret');
+  const nb = ends ? null : nextBdk();
   const place = settings.ville ? `Fait à ${settings.ville}, le ${formatDateFR(bilan.date)}` : `Fait le ${formatDateFR(bilan.date)}`;
   const sig = [{ text: 'Signature et cachet du praticien', fontSize: 7.5, color: COLORS.muted }];
   if (okImage(settings.signature)) sig.push({ image: settings.signature, fit: [130, 34], margin: [0, 1, 0, 0] });
@@ -566,6 +569,14 @@ function evolutionMiniTable({ bilan, patient, previousBilans, deps, sections, si
   const n = all.length;
   const typeOfKey = new Map();
   for (const s of sections) for (const f of (s && s.fields) || []) if (f) typeOfKey.set(`${s.id}.${f.id}`, f);
+  // Region prefix (« Épaule — Flexion D ») when several modules are active.
+  const regionOf = new Map();
+  const active = (deps.MODULES || []).filter(m => (bilan.modules || []).includes(m.id));
+  if (active.length > 1) for (const m of active) for (const s of m.sections || []) regionOf.set(s.id, m.title);
+  const withRegion = (key, label) => {
+    const r = regionOf.get(String(key).split('.')[0]);
+    return r && !String(label).startsWith(r) ? `${r} — ${label}` : label;
+  };
 
   const pick = [];
   const add = (key, label) => { if (byKey.has(key) && !pick.some(p => p.key === key) && pick.length < maxRows) pick.push({ key, label }); };
@@ -604,7 +615,7 @@ function evolutionMiniTable({ bilan, patient, previousBilans, deps, sections, si
     const cur = vals[n - 1];
     const ref = vals.find(x => typeof x === 'number');
     body.push([
-      { text: p.label },
+      { text: withRegion(p.key, p.label) },
       ...vals.map((v, i) => ({ text: fmtIndicator(v, row.unit), alignment: 'center', bold: i === n - 1, color: v === undefined ? COLORS.faint : undefined })),
       typeof cur === 'number' ? evoCell(ref, cur, row.unit, row.better) : { text: '' },
     ]);

@@ -3,9 +3,20 @@ import { h, ageFromBirthdate, formatDateFR, BILAN_TYPES } from '../utils.js';
 import { getBilan, getPatient, saveBilan, getBilans } from '../db.js';
 import { getSectionsForBilan, MODULES } from '../schema/index.js';
 import { renderSection, countFilled, isFilled } from './form-renderer.js';
+import { toast, confirmDialog } from './screens/common.js';
 
 const SAVE_DELAY = 600;
 const MODULE_CATEGORIES = ['Musculo-squelettique', 'Gériatrie', 'Neurologique', 'Respiratoire'];
+// Sections offering an automatic draft (js/automation/synthesis.js): sectionId -> fieldIds filled.
+const DRAFT_SECTIONS = {
+  diagnostic_kine: ['deficiences', 'limitations', 'restrictions', 'hypotheses'],
+  conclusion: ['conclusion'],
+};
+
+/** Optional modules written by other agents: never block the editor if missing. */
+async function loadOptional(path) {
+  try { return await import(path); } catch (err) { console.warn('Module indisponible :', path, err); return null; }
+}
 
 export async function renderBilanEditor(container, { bilanId, onExit, onPdf } = {}) {
   container.replaceChildren(h('div', { class: 'be-loading' }, 'Chargement du bilan…'));
@@ -49,7 +60,11 @@ export async function renderBilanEditor(container, { bilanId, onExit, onPdf } = 
     dirty = false;
     const snapshot = bilan;
     setSaveStatus('saving');
-    chain = chain.then(() => saveBilan(snapshot)).then(saved => {
+    // The programme editor owns `programme`: keep the latest stored version.
+    chain = chain.then(async () => {
+      const stored = await getBilan(snapshot.id).catch(() => null);
+      return saveBilan(stored && 'programme' in stored ? { ...snapshot, programme: stored.programme } : snapshot);
+    }).then(saved => {
       if (saved) bilan = { ...bilan, createdAt: saved.createdAt, updatedAt: saved.updatedAt, id: saved.id };
       syncCtx();
       if (!dirty && !timer) setSaveStatus('saved');
@@ -75,6 +90,7 @@ export async function renderBilanEditor(container, { bilanId, onExit, onPdf } = 
     bilan = { ...bilan, ...patch };
     syncCtx();
     scheduleSave();
+    refreshAlerts();
   }
 
   const onVisibility = () => {
@@ -99,6 +115,91 @@ export async function renderBilanEditor(container, { bilanId, onExit, onPdf } = 
   async function pdf() {
     await flush();
     if (onPdf) onPdf(bilan.id);
+  }
+  async function openProgramme() {
+    await flush();
+    cleanup();
+    location.hash = `#/programme/${encodeURIComponent(bilan.id)}`;
+  }
+
+  // ---------- red flags (js/automation/alerts.js) ----------
+  let alertsMod = null;
+  const alertBanner = h('div', { class: 'be-alert', role: 'alert', hidden: true });
+  const alertChip = h('button', { type: 'button', class: 'be-alert-chip', hidden: true,
+    onclick: () => alertBanner.scrollIntoView({ block: 'start', behavior: 'smooth' }) });
+  let lastAlertKey = '';
+  function refreshAlerts() {
+    let flags = [];
+    if (typeof alertsMod?.detectRedFlags === 'function') {
+      try { flags = alertsMod.detectRedFlags(bilan) || []; } catch (e) { console.warn('detectRedFlags', e); }
+    }
+    const key = JSON.stringify(flags.map(f => [f.label, f.sectionId]));
+    if (key === lastAlertKey) return;
+    lastAlertKey = key;
+    alertBanner.hidden = alertChip.hidden = !flags.length;
+    if (!flags.length) { alertBanner.replaceChildren(); return; }
+    const n = flags.length;
+    alertChip.textContent = `⚠ ${n}`;
+    alertChip.setAttribute('aria-label', `${n} drapeau${n > 1 ? 'x' : ''} rouge${n > 1 ? 's' : ''} : voir l'alerte`);
+    alertBanner.replaceChildren(
+      h('div', { class: 'be-alert-head' },
+        h('span', { class: 'be-alert-icon', 'aria-hidden': 'true' }, '⚠'),
+        h('div', {},
+          h('strong', {}, n > 1 ? `${n} signes d'alerte (drapeaux rouges)` : "Signe d'alerte (drapeau rouge)"),
+          h('div', { class: 'be-alert-sub' }, 'Avis médical à envisager avant de poursuivre la prise en charge.'))),
+      h('ul', { class: 'be-alert-list' }, flags.map(f => h('li', {},
+        f.sectionId && sectionEntries.some(e => e.section.id === f.sectionId)
+          ? h('button', { type: 'button', class: 'be-alert-link', onclick: () => setOpen(f.sectionId) }, f.label, h('span', { 'aria-hidden': 'true' }, ' ›'))
+          : h('span', {}, f.label)))));
+  }
+
+  // ---------- automatic drafts (js/automation/synthesis.js) ----------
+  let synthMod = null;
+  const drafted = {}; // sectionId -> Set(fieldId) filled by the draft and not yet edited
+  async function proposeDraft(entry) {
+    const sid = entry.section.id;
+    let draft = {};
+    try {
+      synthMod = synthMod || await import('../automation/synthesis.js');
+      draft = sid === 'conclusion'
+        ? { conclusion: synthMod.draftSynthesisText(bilan, ctx) || '' }
+        : (synthMod.draftDiagnostic(bilan, ctx) || {});
+    } catch (err) {
+      console.error('synthesis', err);
+      toast('Brouillon automatique indisponible.', 'error');
+      return;
+    }
+    const cur = bilan.data[sid] || {};
+    const ids = DRAFT_SECTIONS[sid].filter(id => typeof draft[id] === 'string' && draft[id].trim());
+    if (!ids.length) { toast('Pas assez de données saisies pour proposer un brouillon.', 'warning'); return; }
+    const isEmpty = id => !String(cur[id] ?? '').trim();
+    let targets = ids.filter(isEmpty);
+    const conflicts = ids.filter(id => !isEmpty(id) && String(cur[id]).trim() !== draft[id].trim());
+    if (conflicts.length) {
+      const labels = conflicts.map(id => entry.section.fields.find(f => f.id === id)?.label || id);
+      const replace = await confirmDialog(
+        `Ces champs sont déjà remplis :\n• ${labels.join('\n• ')}\n\nLes remplacer par le brouillon automatique ?`
+        + (targets.length ? ' Les champs vides seront remplis dans tous les cas.' : ''),
+        { title: 'Proposer un brouillon', okLabel: 'Remplacer', cancelLabel: targets.length ? 'Garder les miens' : 'Annuler' });
+      if (replace) targets = [...targets, ...conflicts];
+    }
+    if (!targets.length) return;
+    const next = { ...cur };
+    for (const id of targets) next[id] = draft[id].trim();
+    drafted[sid] = new Set([...(drafted[sid] || []), ...targets]);
+    update({ data: { ...bilan.data, [sid]: next } });
+    renderBody(entry);
+    refreshBadge(entry);
+    toast(`Brouillon proposé (${targets.length} champ${targets.length > 1 ? 's' : ''}) — à relire`, 'success');
+  }
+  function draftBar(entry) {
+    const n = drafted[entry.section.id]?.size || 0;
+    return h('div', { class: `be-draft${n ? ' has-draft' : ''}` },
+      h('button', { type: 'button', class: 'btn btn-sm be-draft-btn', onclick: () => proposeDraft(entry) },
+        h('span', { 'aria-hidden': 'true' }, '✎'), 'Proposer un brouillon'),
+      h('span', { class: 'be-draft-hint' }, n
+        ? 'Brouillon automatique — à relire et compléter.'
+        : 'Rédigé à partir des données saisies ; ne remplit que les champs vides.'));
   }
 
   // ---------- previous bilan ----------
@@ -132,7 +233,9 @@ export async function renderBilanEditor(container, { bilanId, onExit, onPdf } = 
     const done = bilan.status === 'termine';
     statusBadge.textContent = done ? 'Terminé' : 'Brouillon';
     statusBadge.dataset.status = bilan.status;
-    statusBtn.textContent = done ? 'Repasser en brouillon' : 'Marquer comme terminé';
+    statusBtn.textContent = done ? '↺ Rouvrir' : '✓ Terminer';
+    statusBtn.title = done ? 'Repasser en brouillon' : 'Marquer comme terminé';
+    statusBtn.setAttribute('aria-label', statusBtn.title);
   };
 
   const header = h('header', { class: 'be-header' },
@@ -140,7 +243,7 @@ export async function renderBilanEditor(container, { bilanId, onExit, onPdf } = 
       h('button', { type: 'button', class: 'btn btn-ghost be-back', 'aria-label': 'Retour', onclick: exit }, '‹'),
       h('div', { class: 'be-who' },
         h('div', { class: 'be-name' }, fullName, ageEl),
-        h('div', { class: 'be-meta' }, statusBadge, saveStatus)),
+        h('div', { class: 'be-meta' }, statusBadge, alertChip, saveStatus)),
       h('button', { type: 'button', class: 'btn btn-ghost be-toc-btn', 'aria-label': 'Sommaire', onclick: () => openToc() }, '☰'),
       h('button', { type: 'button', class: 'btn btn-primary be-pdf-btn', onclick: pdf }, 'PDF')),
     h('div', { class: 'be-header-row be-header-fields' }, typeSelect, dateInput));
@@ -223,8 +326,20 @@ export async function renderBilanEditor(container, { bilanId, onExit, onPdf } = 
       const cur = bilan.data[section.id] || {};
       update({ data: { ...bilan.data, [section.id]: { ...cur, [fieldId]: value } } });
       refreshBadge(entry);
+      if (drafted[section.id]?.delete(fieldId)) {
+        const el = form.querySelector(`[data-field-id="${fieldId}"]`);
+        el?.classList.remove('is-draft');
+        el?.querySelector('.be-draft-tag')?.remove();
+        if (!drafted[section.id].size) entry.body.querySelector('.be-draft')?.replaceWith(draftBar(entry));
+      }
     }, ctx);
+    for (const fid of drafted[section.id] || []) {
+      const el = form.querySelector(`[data-field-id="${fid}"]`);
+      el?.classList.add('is-draft');
+      el?.querySelector('.f-label-row')?.append(h('span', { class: 'be-draft-tag' }, 'Brouillon auto — à relire'));
+    }
     const children = [form];
+    if (DRAFT_SECTIONS[section.id]) children.unshift(draftBar(entry));
     if (hasPrev) {
       children.unshift(h('div', { class: 'be-prev' },
         h('button', {
@@ -315,12 +430,17 @@ export async function renderBilanEditor(container, { bilanId, onExit, onPdf } = 
       refreshStatus();
     },
   });
+  const nbExercises = bilan.programme?.items?.length || 0;
   const footer = h('footer', { class: 'be-footer' },
     statusBtn,
-    h('button', { type: 'button', class: 'btn btn-primary be-footer-pdf', onclick: pdf }, 'Générer le PDF'));
+    h('button', { type: 'button', class: 'btn be-prog-btn', onclick: openProgramme,
+      'aria-label': `Programme d'exercices (${nbExercises} exercice${nbExercises > 1 ? 's' : ''})` },
+      h('span', { class: 'be-prog-label' }, 'Programme'),
+      h('span', { class: `be-count${nbExercises ? ' is-some' : ''}` }, String(nbExercises))),
+    h('button', { type: 'button', class: 'btn btn-primary be-footer-pdf', 'aria-label': 'Générer le PDF du bilan', onclick: pdf }, 'PDF'));
 
   const root = h('div', { class: 'be-root' }, header,
-    h('main', { class: 'be-main' }, modulesCard, sectionsWrap), footer);
+    h('main', { class: 'be-main' }, alertBanner, modulesCard, sectionsWrap), footer);
 
   refreshStatus();
   renderModules();
@@ -328,4 +448,5 @@ export async function renderBilanEditor(container, { bilanId, onExit, onPdf } = 
   // Default: open the first section (or the modules picker if nothing else).
   setOpen(sectionEntries[0]?.section.id || '__modules', { scroll: false });
   container.replaceChildren(root);
+  loadOptional('../automation/alerts.js').then(m => { alertsMod = m; if (alive) refreshAlerts(); });
 }

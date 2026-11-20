@@ -4,7 +4,7 @@ Priorités : **B** bloquante · **M** majeure · **m** mineure · **C** cosméti
 
 | ID | Prio | Écran / composant | Description | Source | État |
 |---|---|---|---|---|---|
-| A-001 | m | Programme — suggestions | Contre-indications affichées deux fois (liste `warnings` + « CI : … ») | Test d'intégration du chef de projet | Ouvert |
+| A-001 | m | Programme — suggestions | Contre-indications affichées deux fois (liste `warnings` + « CI : … ») | Test d'intégration du chef de projet | **Corrigé** |
 | A-002 | M | PDF programme patient | Trop de blancs : 7 exercices = 6 pages, une page à moitié vide ; viser 2 exercices par page | Revue visuelle | **Corrigé** (4 pages) |
 | A-003 | M | PDF bilan | Refonte page 1 en fiche de synthèse autonome (contenu HAS/NGAP), export « synthèse seule » | Utilisateur | **Corrigé** (intégration UI de l'export « synthèse seule » à faire) |
 | A-004 | m | PDF bilan | Libellés trop longs, tableau d'évolution à condenser (côté atteint, lignes stables masquées) | Expert métier | **Corrigé** |
@@ -28,18 +28,18 @@ génération PDF bilan (27 ko) et PDF programme (61 ko) sans erreur console. Rec
 | QA-003 | m | Mot sans espace très long déborde de l'encadré patient | PDF bilan | **Corrigé** |
 | QA-004 | m | « Diagnostic médical » de la synthèse pris dans un autre module | PDF bilan | **Corrigé** |
 | QA-005 | m | Champs masqués (showIf) repris dans le tableau d'évolution | PDF bilan / indicateurs | **Corrigé** |
-| QA-006 | m | Perte aléatoire d'un champ des réglages en saisie rapide | Frontend | Ouvert |
-| QA-007 | m | Signature non validée perdue sans avertissement | Frontend | Ouvert |
-| QA-008 | m | Saisie perdue si fermeture < 600 ms | Frontend | Ouvert |
+| QA-006 | m | Perte aléatoire d'un champ des réglages en saisie rapide | Frontend | **Corrigé** |
+| QA-007 | m | Signature non validée perdue sans avertissement | Frontend | **Corrigé** |
+| QA-008 | m | Saisie perdue si fermeture < 600 ms | Frontend | **Corrigé** |
 | QA-009 | m | Section « Traitement effectué » visible dans un bilan initial | Chef de projet | **Corrigé** (`bilanTypes`) |
-| QA-010 | m | Date du bilan effaçable | Frontend | Ouvert |
-| QA-011 | m | Sommaire resté ouvert après retour arrière | Frontend | Ouvert |
-| QA-012 | m | Date de naissance future acceptée (« -4 ans ») | Frontend | Ouvert |
-| QA-013 | m | Contraste des puces sélectionnées en mode sombre (1,86:1) | Frontend | Ouvert |
-| QA-014 | m | Zones tactiles < 44 px (EVA, en-tête, liens) | Frontend | Ouvert |
-| QA-015 | m | Recherche « oedipe » ne trouve pas « Œdipe » | Frontend | Ouvert |
-| QA-016 | C | Numérotation en double dans les questionnaires | Frontend | Ouvert |
-| QA-017 | C | Âge masqué si nom de patient long | Frontend | Ouvert |
+| QA-010 | m | Date du bilan effaçable | Frontend | **Corrigé** |
+| QA-011 | m | Sommaire resté ouvert après retour arrière | Frontend | **Corrigé** |
+| QA-012 | m | Date de naissance future acceptée (« -4 ans ») | Frontend | **Corrigé** |
+| QA-013 | m | Contraste des puces sélectionnées en mode sombre (1,86:1) | Frontend | **Corrigé** |
+| QA-014 | m | Zones tactiles < 44 px (EVA, en-tête, liens) | Frontend | **Corrigé** |
+| QA-015 | m | Recherche « oedipe » ne trouve pas « Œdipe » | Frontend | **Corrigé** |
+| QA-016 | C | Numérotation en double dans les questionnaires | Frontend | **Corrigé** |
+| QA-017 | C | Âge masqué si nom de patient long | Frontend | **Corrigé** |
 
 ## Revue optimisation (rapport : `docs/rapports/optimisation-v1.md`)
 
@@ -54,3 +54,5 @@ génération PDF bilan (27 ko) et PDF programme (61 ko) sans erreur console. Rec
 | OPT-7 | m | Liste patients charge tous les bilans complets (1 s pour 600 bilans) | Planifié |
 | OPT-8 | m | Import en fusion : un patient supprimé réapparaît si on réimporte une ancienne sauvegarde | À arbitrer |
 | OPT-9 | C | PDF complet 12 modules : 9 s (6 rendus pour ajuster la synthèse) — acceptable en V1 | Accepté |
+| QA-018 | m | Double appui sur « PDF » → 2 PDF | **Corrigé** (Frontend) |
+| QA-019 | C | Marques du schéma corporel : zone tactile 30 px (< 44 px) | Ouvert |

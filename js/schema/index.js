@@ -39,6 +39,27 @@ export function getSectionsForBilan(bilan) {
   return [...start, ...mods, ...end];
 }
 
+/**
+ * Rythme réglementaire des BDK (NGAP, titre XIV, chap. I, section 2 — version 2019, à revérifier) :
+ * - cas général : un BDK entre la 1re et la 10e séance, puis à la 30e, puis toutes les 20 séances (50, 70…) ;
+ * - affections neurologiques et musculaires (hors atteintes périphériques radiculaires ou tronculaires) :
+ *   entre la 1re et la 10e séance, puis à la 60e, puis toutes les 50 séances (110, 160…).
+ * `nbSeancesEffectuees` = séances déjà réalisées (celle du dernier BDK incluse). Renvoie le numéro de séance
+ * du prochain BDK attendu (10 pour le bilan initial tant que moins de 10 séances sont faites), ou null si
+ * l'entrée n'est pas un nombre ≥ 0. Fonction pure.
+ */
+export function nextBdkDue(nbSeancesEffectuees, { neuro = false } = {}) {
+  const n = nbSeancesEffectuees === null || nbSeancesEffectuees === undefined || nbSeancesEffectuees === ''
+    ? 0 : Number(nbSeancesEffectuees);
+  if (!Number.isFinite(n) || n < 0) return null;
+  const done = Math.floor(n);
+  const first = neuro ? 60 : 30;
+  const step = neuro ? 50 : 20;
+  if (done < 10) return 10;
+  if (done < first) return first;
+  return first + (Math.floor((done - first) / step) + 1) * step;
+}
+
 /** Section lookup by id (tronc commun + tous les modules). */
 export function getSection(id) {
   for (const s of COMMON_SECTIONS) if (s.id === id) return s;

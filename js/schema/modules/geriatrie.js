@@ -24,6 +24,12 @@ function interpretGait(v, ctx) {
   return s;
 }
 
+const ROMBERG_RESULT = opts([
+  ['stable', 'Stable, sans oscillation notable'],
+  ['oscillations', 'Oscillations sans perte d\'équilibre'],
+  ['perte', 'Perte d\'équilibre / pas de tenue'],
+]);
+
 export default {
   id: 'geriatrie',
   title: 'Gériatrie — Équilibre et chutes',
@@ -60,7 +66,9 @@ export default {
       title: 'Gériatrie — Tests physiques',
       fields: [
         { id: 'tug', type: 'measure', label: 'Timed Up and Go (TUG)', unit: 's', min: 0, max: 300, step: 0.1, better: 'lower',
-          help: 'Se lever d\'un fauteuil, marcher 3 m, faire demi-tour, revenir s\'asseoir, à vitesse habituelle avec l\'aide technique habituelle.',
+          help: 'Se lever d\'un fauteuil, marcher 3 m, faire demi-tour, revenir s\'asseoir, à vitesse habituelle avec l\'aide technique habituelle. '
+            + 'Seuil retenu : ≥ 13,5 s = risque de chute augmenté (Shumway-Cook et al., Phys Ther 2000). D\'autres seuils existent selon les '
+            + 'recommandations (ex. ≥ 20 s dans la recommandation HAS 2009 sur les chutes répétées, > 15 s dans les recommandations mondiales 2022).',
           interpret: v => (v >= 30 ? 'Mobilité très réduite, dépendance pour les déplacements (≥ 30 s)'
             : v >= 20 ? 'Risque de chute élevé, mobilité réduite (≥ 20 s)'
               : v >= 13.5 ? 'Risque de chute augmenté (≥ 13,5 s)'
@@ -69,6 +77,12 @@ export default {
           interpret: v => (v < 5 ? 'Risque de chute augmenté (< 5 s)' : 'Normal (≥ 5 s)') },
         { id: 'unipodal_d', type: 'measure', label: 'Appui unipodal D', unit: 's', min: 0, max: 60, step: 1, better: 'higher',
           interpret: v => (v < 5 ? 'Risque de chute augmenté (< 5 s)' : 'Normal (≥ 5 s)') },
+        { id: 'info_romberg', type: 'info', text: 'Test de Romberg : pieds joints, bras le long du corps, 30 s yeux ouverts puis 30 s yeux fermés.' },
+        { id: 'romberg_yo', type: 'radio', label: 'Romberg yeux ouverts', options: ROMBERG_RESULT },
+        { id: 'romberg_yo_duree', type: 'measure', label: 'Romberg yeux ouverts — durée tenue', pdfLabel: 'Romberg YO (durée)', unit: 's', min: 0, max: 60, step: 1, better: 'higher' },
+        { id: 'romberg_yf', type: 'radio', label: 'Romberg yeux fermés', options: ROMBERG_RESULT,
+          help: 'Signe de Romberg positif si la perte d\'équilibre apparaît ou s\'aggrave nettement à la fermeture des yeux (atteinte proprioceptive).' },
+        { id: 'romberg_yf_duree', type: 'measure', label: 'Romberg yeux fermés — durée tenue', pdfLabel: 'Romberg YF (durée)', unit: 's', min: 0, max: 60, step: 1, better: 'higher' },
         { id: 'sts5', type: 'measure', label: 'Test assis-debout 5 fois (5 × STS)', unit: 's', min: 0, max: 120, step: 0.1, better: 'lower',
           help: 'Bras croisés sur la poitrine, chaise standard ; chronométrer 5 levers complets.',
           interpret: v => (v > 15 ? 'Risque de chute augmenté (> 15 s)' : 'Performance satisfaisante (≤ 15 s)') },
@@ -78,7 +92,7 @@ export default {
           help: 'Distance parcourue / temps, départ lancé de préférence.', interpret: interpretGait },
         { id: 'releve_sol', type: 'bool', label: 'Se relève seul(e) du sol' },
         { id: 'releve_desc', type: 'textarea', label: 'Relevé du sol : stratégie, aides', rows: 2 },
-        { id: 'double_tache', type: 'bool', label: 'Arrêt de la marche lors d\'une double tâche (Stops walking when talking)' },
+        { id: 'double_tache', type: 'bool', label: 'Arrêt de la marche lors d\'une double tâche (Stops walking when talking)', pdfLabel: 'Arrêt en double tâche' },
       ],
     },
     {

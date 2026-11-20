@@ -1,5 +1,8 @@
 // Tronc commun du bilan diagnostic kinésithérapique (BDK).
 // position 'start' : avant les modules ; position 'end' : après les modules.
+// pdfLabel (optionnel) : libellé court destiné au PDF quand `label` est long (aide à la saisie).
+// Option `exclusive: true` (optionnel) sur une case à cocher : choix incompatible avec les autres
+// (ex. « Aucun drapeau rouge retrouvé ») — le formulaire peut décocher les autres cases.
 
 import { opts, pairNumbers } from './helpers.js';
 
@@ -8,8 +11,11 @@ const prescription = {
   title: 'Prescription',
   position: 'start',
   fields: [
+    { id: 'acces_direct', type: 'bool', label: 'Accès direct (sans prescription médicale)', pdfLabel: 'Accès direct',
+      help: 'Accès direct sans prescription (loi Rist du 19 mai 2023, exercice coordonné) : nombre de séances limité, compte rendu adressé au médecin traitant.' },
     { id: 'motif', type: 'textarea', label: 'Motif de prise en charge', rows: 2, required: true },
     { id: 'prescripteur', type: 'text', label: 'Prescripteur', placeholder: 'Dr …, spécialité' },
+    { id: 'medecin_traitant', type: 'text', label: 'Médecin traitant', placeholder: 'Dr …, commune' },
     { id: 'date_prescription', type: 'date', label: 'Date de prescription' },
     { id: 'nb_seances', type: 'number', label: 'Nombre de séances prescrites', min: 0, max: 200, step: 1 },
     { id: 'diagnostic_medical', type: 'textarea', label: 'Diagnostic médical', rows: 2 },
@@ -20,34 +26,66 @@ const prescription = {
   ],
 };
 
+// Bilans intermédiaire et final : « Traitement déjà effectué » (fiche de synthèse HAS) et éléments
+// « enrichis au fil du traitement » (NGAP). Les moyens mis en œuvre (individuel / en groupe, lieu,
+// balnéothérapie, techniques) ont une seule source : la section « Plan de traitement » (protocole).
+const suivi = {
+  id: 'suivi',
+  title: 'Traitement effectué et évolution',
+  position: 'start',
+  description: 'À remplir pour les bilans intermédiaire et final. Les moyens mis en œuvre (individuel / en groupe, lieu, techniques) se renseignent dans le Plan de traitement.',
+  fields: [
+    { id: 'nb_seances_effectuees', type: 'number', label: 'Nombre de séances effectuées', pdfLabel: 'Séances effectuées', min: 0, max: 500, step: 1 },
+    { id: 'date_point', type: 'date', label: 'À la date du' },
+    { id: 'evolution_inattendue', type: 'checkboxes', label: 'Signes évoquant une évolution inattendue', pdfLabel: 'Évolution inattendue', options: [
+      { value: 'aucun', label: 'Aucun signe d\'évolution inattendue', exclusive: true },
+      ...opts([
+        ['fievre', 'Fièvre'],
+        ['douleur', 'Réapparition ou augmentation de la douleur'],
+        ['inflammation', 'Réaction inflammatoire'],
+        ['amplitudes', 'Stagnation ou régression des amplitudes articulaires'],
+        ['paralysie', 'Sidération ou paralysie'],
+        ['sensitif', 'Atteinte sensitive'],
+        ['instabilite', 'Instabilité articulaire ou prothétique'],
+      ]),
+    ] },
+    { id: 'evolution_precision', type: 'textarea', label: 'Précisions (localisation de la paralysie, de l\'atteinte sensitive, conduite tenue…)',
+      pdfLabel: 'Précisions', rows: 2, showIf: { field: 'evolution_inattendue', notEmpty: true } },
+    { id: 'evenements', type: 'textarea', label: 'Événements ayant justifié une modification ou l\'interruption du traitement', pdfLabel: 'Événements', rows: 2 },
+    { id: 'resultats', type: 'textarea', label: 'Résultats obtenus, en termes anatomiques et fonctionnels, par rapport à l\'objectif initial',
+      pdfLabel: 'Résultats obtenus', rows: 3 },
+  ],
+};
+
 const anamnese = {
   id: 'anamnese',
   title: 'Anamnèse',
   position: 'start',
   fields: [
     { id: 'histoire', type: 'textarea', label: 'Histoire de la maladie', rows: 4 },
-    { id: 'date_debut', type: 'date', label: 'Date de début / de l\'accident / de l\'intervention' },
+    { id: 'date_debut', type: 'date', label: 'Date de début / de l\'accident / de l\'intervention', pdfLabel: 'Date de début' },
     { id: 'mode_debut', type: 'radio', label: 'Mode de début', options: opts([
       ['brutal', 'Brutal / traumatique'], ['progressif', 'Progressif / insidieux'], ['postop', 'Post-opératoire'],
     ]) },
-    { id: 'mecanisme', type: 'textarea', label: 'Mécanisme lésionnel / intervention réalisée', rows: 2 },
-    { id: 'consignes_chir', type: 'textarea', label: 'Consignes chirurgicales (appui, amplitudes autorisées, attelle, délais)', rows: 2,
+    { id: 'mecanisme', type: 'textarea', label: 'Mécanisme lésionnel / intervention réalisée', pdfLabel: 'Mécanisme / intervention', rows: 2 },
+    { id: 'consignes_chir', type: 'textarea', label: 'Consignes chirurgicales (appui, amplitudes autorisées, attelle, délais)', pdfLabel: 'Consignes chirurgicales', rows: 2,
       showIf: { field: 'mode_debut', equals: 'postop' } },
     { id: 'traitements', type: 'textarea', label: 'Traitements en cours', rows: 2, placeholder: 'Antalgiques, AINS, anticoagulants, infiltrations…' },
-    { id: 'examens', type: 'textarea', label: 'Examens complémentaires (imagerie, biologie, EMG…)', rows: 2 },
+    { id: 'examens', type: 'textarea', label: 'Examens complémentaires (imagerie, biologie, EMG…)', pdfLabel: 'Examens complémentaires', rows: 2 },
     { id: 'atcd_medicaux', type: 'textarea', label: 'Antécédents médicaux', rows: 2 },
-    { id: 'atcd_chirurgicaux', type: 'textarea', label: 'Antécédents chirurgicaux et traumatiques', rows: 2 },
+    { id: 'atcd_chirurgicaux', type: 'textarea', label: 'Antécédents chirurgicaux et traumatiques', pdfLabel: 'Antécédents chirurgicaux', rows: 2 },
     { id: 'reeducation_ant', type: 'textarea', label: 'Rééducations antérieures', rows: 2 },
     { id: 'info_vie', type: 'info', text: 'Contexte de vie' },
-    { id: 'profession', type: 'text', label: 'Profession / situation professionnelle' },
+    { id: 'profession', type: 'text', label: 'Profession / situation professionnelle', pdfLabel: 'Profession' },
     { id: 'arret_travail', type: 'bool', label: 'Arrêt de travail en cours' },
-    { id: 'activite_physique', type: 'textarea', label: 'Activités physiques et sportives (type, fréquence, niveau)', rows: 2 },
+    { id: 'activite_physique', type: 'textarea', label: 'Activités physiques et sportives (type, fréquence, niveau)', pdfLabel: 'Activités sportives', rows: 2 },
+    { id: 'loisirs', type: 'text', label: 'Loisirs' },
     { id: 'lateralite', type: 'radio', label: 'Latéralité', options: opts([['droitier', 'Droitier'], ['gaucher', 'Gaucher'], ['ambidextre', 'Ambidextre']]) },
     { id: 'aides_techniques', type: 'checkboxes', label: 'Aides techniques', options: opts([
       ['aucune', 'Aucune'], ['canne', 'Canne simple'], ['cannes_anglaises', 'Cannes anglaises'], ['deambulateur', 'Déambulateur'],
       ['fauteuil', 'Fauteuil roulant'], ['orthese', 'Orthèse / attelle'], ['semelles', 'Semelles orthopédiques'], ['autre', 'Autre'],
     ]) },
-    { id: 'environnement', type: 'textarea', label: 'Environnement de vie (logement, étages, escaliers, entourage, aides à domicile)', rows: 2 },
+    { id: 'environnement', type: 'textarea', label: 'Environnement de vie (logement, étages, escaliers, entourage, aides à domicile)', pdfLabel: 'Environnement de vie', rows: 2 },
   ],
 };
 
@@ -57,7 +95,9 @@ const drapeaux = {
   position: 'start',
   description: 'Dépistage des signes d\'alerte nécessitant un avis médical et des facteurs psychosociaux de chronicisation.',
   fields: [
-    { id: 'rouges', type: 'checkboxes', label: 'Drapeaux rouges', options: opts([
+    { id: 'rouges', type: 'checkboxes', label: 'Drapeaux rouges', options: [
+      { value: 'aucun', label: 'Aucun drapeau rouge retrouvé', exclusive: true },
+      ...opts([
       ['perte_poids', 'Perte de poids inexpliquée'],
       ['fievre', 'Fièvre, frissons, altération de l\'état général'],
       ['douleur_nocturne', 'Douleur nocturne non mécanique, permanente, insomniante'],
@@ -71,10 +111,12 @@ const drapeaux = {
       ['thoracique', 'Douleur thoracique, dyspnée inexpliquée'],
       ['vasculaire', 'Signes vasculaires (TVP : mollet chaud, douloureux, œdème unilatéral)'],
       ['cervical', 'Signes vertébro-basilaires / myélopathie (vertiges, diplopie, dysarthrie, dysphagie, drop attacks, troubles de la marche)'],
-    ]) },
-    { id: 'conduite', type: 'textarea', label: 'Conduite tenue (réorientation, contact du médecin…)', rows: 2,
+    ])] },
+    { id: 'conduite', type: 'textarea', label: 'Conduite tenue (réorientation, contact du médecin…)', pdfLabel: 'Conduite tenue', rows: 2,
       showIf: { field: 'rouges', notEmpty: true } },
-    { id: 'jaunes', type: 'checkboxes', label: 'Drapeaux jaunes (facteurs psychosociaux)', options: opts([
+    { id: 'jaunes', type: 'checkboxes', label: 'Drapeaux jaunes (facteurs psychosociaux)', pdfLabel: 'Drapeaux jaunes', options: [
+      { value: 'aucun', label: 'Aucun drapeau jaune retrouvé', exclusive: true },
+      ...opts([
       ['kinesiophobie', 'Kinésiophobie / peur-évitement du mouvement'],
       ['catastrophisme', 'Catastrophisme'],
       ['croyances', 'Croyances erronées sur la douleur (« le mal = la lésion »)'],
@@ -83,8 +125,8 @@ const drapeaux = {
       ['isolement', 'Isolement social, faible soutien'],
       ['travail', 'Insatisfaction / conflit au travail, litige'],
       ['arret_long', 'Arrêt de travail prolongé'],
-    ]) },
-    { id: 'jaunes_notes', type: 'textarea', label: 'Précisions sur les facteurs psychosociaux', rows: 2,
+    ])] },
+    { id: 'jaunes_notes', type: 'textarea', label: 'Précisions sur les facteurs psychosociaux', pdfLabel: 'Facteurs psychosociaux', rows: 2,
       showIf: { field: 'jaunes', notEmpty: true } },
   ],
 };
@@ -94,6 +136,11 @@ const douleur = {
   title: 'Douleur',
   position: 'start',
   fields: [
+    { id: 'echelle', type: 'select', label: 'Échelle d\'intensité utilisée', pdfLabel: 'Échelle', options: opts([
+      ['', '—'], ['eva', 'EVA (échelle visuelle analogique)'], ['en', 'EN (échelle numérique)'],
+      ['evs', 'EVS (échelle verbale simple)'], ['autre', 'Autre échelle validée'],
+    ]), help: 'Les intensités ci-dessous sont cotées de 0 à 10 (EVA ou EN). Avec une EVS ou une autre échelle, préciser l\'équivalence retenue.' },
+    { id: 'echelle_autre', type: 'text', label: 'Échelle : précision', showIf: { field: 'echelle', equals: ['evs', 'autre'] } },
     { id: 'eva_actuelle', type: 'eva', label: 'EVA actuelle', min: 0, max: 10 },
     { id: 'eva_min', type: 'eva', label: 'EVA minimale (24 h)', min: 0, max: 10 },
     { id: 'eva_max', type: 'eva', label: 'EVA maximale (24 h)', min: 0, max: 10 },
@@ -110,10 +157,11 @@ const douleur = {
     ]) },
     { id: 'aggravants', type: 'textarea', label: 'Facteurs aggravants', rows: 2 },
     { id: 'soulageants', type: 'textarea', label: 'Facteurs soulageants', rows: 2 },
-    { id: 'irradiations', type: 'textarea', label: 'Irradiations / paresthésies (trajet, topographie)', rows: 2 },
+    { id: 'irradiations', type: 'textarea', label: 'Irradiations / paresthésies (trajet, topographie)', pdfLabel: 'Irradiations / paresthésies', rows: 2 },
     { id: 'evolution', type: 'radio', label: 'Évolution récente', options: opts([
       ['amelioration', 'En amélioration'], ['stable', 'Stable'], ['aggravation', 'En aggravation'], ['fluctuante', 'Fluctuante'],
     ]) },
+    { id: 'controlee_traitement', type: 'bool', label: 'Douleur contrôlée par le traitement', pdfLabel: 'Contrôlée par le traitement' },
   ],
 };
 
@@ -122,13 +170,14 @@ const observation = {
   title: 'Observation et palpation',
   position: 'start',
   fields: [
-    { id: 'morphostatique', type: 'textarea', label: 'Examen morphostatique (posture, attitude antalgique, déformations, appui)', rows: 3 },
-    { id: 'trophicite', type: 'textarea', label: 'Trophicité (amyotrophie, hypertrophie)', rows: 2 },
+    { id: 'morphostatique', type: 'textarea', label: 'Examen morphostatique (posture, attitude antalgique, déformations, appui)', pdfLabel: 'Morphostatique', rows: 3 },
+    { id: 'trophicite', type: 'textarea', label: 'Trophicité (amyotrophie, hypertrophie)', pdfLabel: 'Trophicité', rows: 2 },
+    { id: 'info_peau', type: 'info', text: 'Fonction de la peau : état cutané et cicatriciel.' },
     { id: 'cicatrice', type: 'bool', label: 'Cicatrice' },
-    { id: 'cicatrice_desc', type: 'textarea', label: 'Cicatrice : aspect, adhérences, sensibilité', rows: 2,
+    { id: 'cicatrice_desc', type: 'textarea', label: 'Cicatrice : aspect, adhérences, sensibilité', pdfLabel: 'Aspect de la cicatrice', rows: 2,
       showIf: { field: 'cicatrice', equals: true } },
     { id: 'oedeme', type: 'bool', label: 'Œdème' },
-    { id: 'oedeme_desc', type: 'text', label: 'Œdème : localisation, godet, consistance', showIf: { field: 'oedeme', equals: true } },
+    { id: 'oedeme_desc', type: 'text', label: 'Œdème : localisation, godet, consistance', pdfLabel: 'Description de l\'œdème', showIf: { field: 'oedeme', equals: true } },
     { id: 'perim1_site', type: 'text', label: 'Périmètre 1 — repère', placeholder: 'ex. interligne articulaire, malléoles…',
       showIf: { field: 'oedeme', equals: true } },
     ...pairNumbers('perim1', 'Périmètre 1', { unit: 'cm', min: 0, max: 150, step: 0.5, better: 'lower', indicatorLabelFrom: 'perim1_site', showIf: { field: 'oedeme', equals: true } }),
@@ -138,7 +187,9 @@ const observation = {
       ['normal', 'Normal'], ['rougeur', 'Rougeur'], ['chaleur', 'Chaleur locale'], ['hematome', 'Hématome / ecchymose'],
       ['plaie', 'Plaie'], ['escarre', 'Escarre / rougeur d\'appui'], ['seche', 'Peau sèche / fragile'], ['troubles_vaso', 'Troubles vasomoteurs'],
     ]) },
-    { id: 'palpation', type: 'textarea', label: 'Palpation (points douloureux, contractures, chaleur)', rows: 2 },
+    { id: 'peau_desc', type: 'textarea', label: 'État cutané : localisation, précisions', pdfLabel: 'État cutané : précisions', rows: 2,
+      showIf: { field: 'peau', notEmpty: true } },
+    { id: 'palpation', type: 'textarea', label: 'Palpation (points douloureux, contractures, chaleur)', pdfLabel: 'Palpation', rows: 2 },
   ],
 };
 
@@ -147,10 +198,15 @@ const fonctionnel = {
   title: 'Bilan fonctionnel',
   position: 'start',
   fields: [
-    { id: 'limitations', type: 'textarea', label: 'Limitations d\'activités (AVQ, transferts, habillage, toilette, préhension…)', rows: 3 },
-    { id: 'restrictions', type: 'textarea', label: 'Restrictions de participation (travail, loisirs, sport, vie sociale)', rows: 2 },
+    { id: 'limitations', type: 'textarea', label: 'Limitations d\'activités (AVQ, transferts, habillage, toilette, préhension…)', pdfLabel: 'Limitations d\'activités', rows: 3 },
+    { id: 'gestes_professionnels', type: 'textarea', label: 'Gestes de la vie professionnelle (postes, gestes limités ou douloureux)', pdfLabel: 'Gestes professionnels', rows: 2 },
+    { id: 'restrictions', type: 'textarea', label: 'Restrictions de participation (travail, loisirs, sport, vie sociale)', pdfLabel: 'Restrictions de participation', rows: 2 },
+    { id: 'activites_importantes', type: 'textarea', label: 'Activités importantes pour le patient', pdfLabel: 'Activités importantes', rows: 2,
+      placeholder: 'Activités que le patient souhaite retrouver en priorité' },
     { id: 'perimetre_marche', type: 'number', label: 'Périmètre de marche', unit: 'm', min: 0, max: 50000, step: 10, better: 'higher' },
-    { id: 'marche', type: 'textarea', label: 'Qualité de la marche (boiterie, esquive, aide)', rows: 2 },
+    { id: 'marche', type: 'textarea', label: 'Qualité de la marche (boiterie, esquive, aide)', pdfLabel: 'Qualité de la marche', rows: 2 },
+    { id: 'troubles_equilibre', type: 'bool', label: 'Troubles de l\'équilibre / des déplacements', pdfLabel: 'Troubles de l\'équilibre',
+      help: 'Si oui : évaluer le risque de chute (module Gériatrie : TUG, Tinetti, appui unipodal, Romberg).' },
     { id: 'escaliers', type: 'radio', label: 'Escaliers', options: opts([
       ['normal', 'Alternés sans aide'], ['rampe', 'Alternés avec rampe'], ['marche_par_marche', 'Marche par marche'], ['impossible', 'Impossibles'],
     ]) },
@@ -158,9 +214,12 @@ const fonctionnel = {
       ['aucune', 'Aucune'], ['canne', 'Canne simple'], ['cannes_anglaises', 'Cannes anglaises'], ['deambulateur', 'Déambulateur'],
       ['fauteuil', 'Fauteuil roulant'], ['autre', 'Autre'],
     ]) },
-    { id: 'autonomie', type: 'radio', label: 'Autonomie globale', options: opts([
+    { id: 'autonomie', type: 'radio', label: 'Autonomie pour les activités de la vie quotidienne (AVQ)', pdfLabel: 'Autonomie (AVQ)',
+      help: '« Autonome » = indépendant pour les AVQ (fiche de synthèse HAS).', options: opts([
       ['autonome', 'Autonome'], ['partielle', 'Aide partielle'], ['dependant', 'Dépendant'],
     ]) },
+    { id: 'cardio_respiratoire', type: 'textarea', label: 'Fonction cardio-respiratoire (si reprise sportive ou professionnelle envisagée)',
+      pdfLabel: 'Fonction cardio-respiratoire', rows: 2, placeholder: 'FC, SpO2, dyspnée (Borg), tolérance à l\'effort…' },
   ],
 };
 
@@ -170,12 +229,12 @@ const diagnostic_kine = {
   position: 'end',
   description: 'Synthèse selon la CIF : déficiences, limitations d\'activités, restrictions de participation.',
   fields: [
-    { id: 'deficiences', type: 'textarea', label: 'Déficiences (structures et fonctions)', rows: 3 },
+    { id: 'deficiences', type: 'textarea', label: 'Déficiences (structures et fonctions)', pdfLabel: 'Déficiences', rows: 3 },
     { id: 'limitations', type: 'textarea', label: 'Limitations d\'activités', rows: 2 },
     { id: 'restrictions', type: 'textarea', label: 'Restrictions de participation', rows: 2 },
-    { id: 'facteurs', type: 'textarea', label: 'Facteurs personnels et environnementaux (favorisants / limitants)', rows: 2 },
-    { id: 'hypotheses', type: 'textarea', label: 'Hypothèses diagnostiques kinésithérapiques', rows: 3 },
-    { id: 'pronostic', type: 'textarea', label: 'Pronostic / éléments prédictifs', rows: 2 },
+    { id: 'facteurs', type: 'textarea', label: 'Facteurs personnels et environnementaux (favorisants / limitants)', pdfLabel: 'Facteurs contextuels', rows: 2 },
+    { id: 'hypotheses', type: 'textarea', label: 'Hypothèses diagnostiques kinésithérapiques', pdfLabel: 'Hypothèses diagnostiques', rows: 3 },
+    { id: 'pronostic', type: 'textarea', label: 'Pronostic / éléments prédictifs', pdfLabel: 'Pronostic', rows: 2 },
   ],
 };
 
@@ -184,9 +243,9 @@ const objectifs = {
   title: 'Objectifs',
   position: 'end',
   fields: [
-    { id: 'patient', type: 'textarea', label: 'Objectifs et attentes du patient', rows: 2 },
-    { id: 'court_terme', type: 'textarea', label: 'Objectifs thérapeutiques à court terme', rows: 3 },
-    { id: 'long_terme', type: 'textarea', label: 'Objectifs thérapeutiques à moyen / long terme', rows: 3 },
+    { id: 'patient', type: 'textarea', label: 'Projet du patient (attentes, objectifs)', pdfLabel: 'Projet du patient', rows: 2 },
+    { id: 'court_terme', type: 'textarea', label: 'Objectifs thérapeutiques à court terme', pdfLabel: 'Objectifs à court terme', rows: 3 },
+    { id: 'long_terme', type: 'textarea', label: 'Objectifs thérapeutiques à moyen / long terme', pdfLabel: 'Objectifs à moyen / long terme', rows: 3 },
   ],
 };
 
@@ -213,9 +272,15 @@ const plan_traitement = {
       ['autoreeducation', 'Programme d\'auto-rééducation'],
     ]) },
     { id: 'techniques_detail', type: 'textarea', label: 'Précisions sur les techniques', rows: 3 },
-    { id: 'frequence', type: 'text', label: 'Fréquence des séances', placeholder: 'ex. 2 à 3 séances / semaine' },
+    { id: 'frequence', type: 'text', label: 'Rythme des séances', pdfLabel: 'Rythme', placeholder: 'ex. 2 à 3 séances / semaine' },
     { id: 'nb_seances', type: 'number', label: 'Nombre de séances envisagées', min: 0, max: 200, step: 1 },
-    { id: 'lieu', type: 'radio', label: 'Lieu', options: opts([['cabinet', 'Cabinet'], ['domicile', 'Domicile'], ['mixte', 'Cabinet et domicile']]) },
+    { id: 'lieu', type: 'radio', label: 'Lieu de traitement', pdfLabel: 'Lieu', options: opts([
+      ['cabinet', 'Cabinet'], ['domicile', 'Domicile'], ['mixte', 'Cabinet et domicile'],
+      ['etablissement', 'Établissement (EHPAD, SSR, structure de soins)'], ['piscine', 'Piscine / balnéothérapie'],
+    ]) },
+    { id: 'modalite', type: 'checkboxes', label: 'Traitement individuel et/ou en groupe', pdfLabel: 'Modalité', options: opts([
+      ['individuel', 'Individuel'], ['groupe', 'En groupe (collectif)'],
+    ]) },
   ],
 };
 
@@ -224,11 +289,31 @@ const conclusion = {
   title: 'Conclusion',
   position: 'end',
   fields: [
-    { id: 'conclusion', type: 'textarea', label: 'Conclusion / message au prescripteur', rows: 5 },
+    { id: 'conseils_donnes', type: 'textarea', label: 'Conseils donnés au patient', pdfLabel: 'Conseils donnés', rows: 2,
+      placeholder: 'Hygiène de vie, ergonomie, gestion de la douleur, programme d\'exercices remis…' },
+    { id: 'propositions', type: 'checkboxes', label: 'Propositions consécutives / projet thérapeutique à venir', pdfLabel: 'Propositions', options: opts([
+      ['poursuite', 'Poursuite du traitement proposée'],
+      ['entretien', 'Exercices d\'entretien (auto-rééducation)'],
+      ['prevention', 'Prévention'],
+      ['arret', 'Arrêt / fin du traitement'],
+      ['reorientation', 'Réorientation vers le médecin'],
+    ]) },
+    { id: 'motif_arret', type: 'textarea', label: 'Motif de l\'arrêt du traitement', pdfLabel: 'Motif de l\'arrêt', rows: 2,
+      showIf: { field: 'propositions', equals: 'arret' } },
+    { id: 'motif_reorientation', type: 'textarea', label: 'Motif de la réorientation médicale', pdfLabel: 'Motif de la réorientation', rows: 2,
+      showIf: { field: 'propositions', equals: 'reorientation' } },
+    { id: 'prolongation_nb_seances', type: 'number', label: 'Nombre de séances supplémentaires proposées', pdfLabel: 'Séances proposées',
+      min: 0, max: 200, step: 1, showIf: { field: 'propositions', equals: 'poursuite' } },
+    { id: 'prolongation_motifs', type: 'textarea', label: 'Motifs de la proposition de prolongation', pdfLabel: 'Motifs de la prolongation', rows: 2,
+      help: 'Requis dans la fiche de fin d\'un traitement de 10 séances ou plus (NGAP), avec nouvelle prescription et DAP.',
+      showIf: { field: 'propositions', equals: 'poursuite' } },
+    { id: 'prolongation_modalites', type: 'textarea', label: 'Modalités de la prolongation (rythme, techniques, lieu)', pdfLabel: 'Modalités de la prolongation',
+      rows: 2, showIf: { field: 'propositions', equals: 'poursuite' } },
+    { id: 'conclusion', type: 'textarea', label: 'Conclusion / message au prescripteur', pdfLabel: 'Conclusion', rows: 5 },
   ],
 };
 
 export const COMMON_SECTIONS = [
-  prescription, anamnese, drapeaux, douleur, observation, fonctionnel,
+  prescription, suivi, anamnese, drapeaux, douleur, observation, fonctionnel,
   diagnostic_kine, objectifs, plan_traitement, conclusion,
 ];

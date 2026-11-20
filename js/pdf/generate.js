@@ -1,31 +1,25 @@
 // PDF generation (pdfmake 0.2, global window.pdfMake) + sharing helpers.
 import { buildDocDefinition, fitSynthesisLevel, stripGraphics } from './build.js';
+import { renderPdf, sanitizeSettingsImages } from './images.js';
 
 export { buildDocDefinition };
 
 async function loadDeps() {
   const schema = await import('../schema/index.js');
-  const deps = { getSectionsForBilan: schema.getSectionsForBilan, SCALES: schema.SCALES || {}, nextBdkDue: schema.nextBdkDue };
+  const deps = { getSectionsForBilan: schema.getSectionsForBilan, SCALES: schema.SCALES || {}, nextBdkDue: schema.nextBdkDue, MODULES: schema.MODULES || [] };
   try { deps.extractIndicators = (await import('../schema/indicators.js')).extractIndicators; } catch (e) { console.warn('indicators indisponibles', e); }
   try { deps.bodyChartToSVG = (await import('../ui/bodychart.js')).bodyChartToSVG; } catch (e) { console.warn('bodychart indisponible', e); }
   return deps;
 }
 
-function toBlob(doc) {
-  return new Promise((resolve, reject) => {
-    try {
-      window.pdfMake.createPdf(doc).getBlob(blob => resolve(blob));
-    } catch (e) { reject(e); }
-  });
-}
+const toBlob = (doc) => renderPdf(doc, 'getBlob');
 
 /** Page count of a document definition (renders it once; the footer receives pageCount). */
-function countPages(doc) {
-  return new Promise((resolve, reject) => {
-    let pages = 0;
-    const probe = { ...doc, footer: (c, n) => { pages = n; return doc.footer(c, n); } };
-    try { window.pdfMake.createPdf(probe).getBuffer(() => resolve(pages)); } catch (e) { reject(e); }
-  });
+async function countPages(doc) {
+  let pages = 0;
+  const probe = { ...doc, footer: (c, n) => { pages = n; return doc.footer(c, n); } };
+  await renderPdf(probe, 'getBuffer', 10000);
+  return pages;
 }
 
 /**
@@ -37,6 +31,8 @@ function countPages(doc) {
 export async function generateBilanPdf({ bilan, patient, previousBilans = [], settings = {}, mode = 'complet' }) {
   if (!window.pdfMake || !window.pdfMake.createPdf) throw new Error('pdfmake non chargé');
   const deps = await loadDeps();
+  // Undecodable logo / signature (corrupt PNG, JPEG…) are dropped before pdfmake sees them.
+  settings = await sanitizeSettingsImages(settings);
   const args = { bilan, patient, previousBilans, settings, mode: mode === 'synthese' ? 'synthese' : 'complet' };
   let level = 0;
   try { level = await fitSynthesisLevel(args, deps, countPages); } catch (e) { console.warn('Ajustement de la synthèse impossible', e); }

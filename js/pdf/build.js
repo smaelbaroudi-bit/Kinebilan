@@ -15,8 +15,7 @@ const HIGHLIGHT_RE = /diagnostic|objectif|plan_trait|conclusion|synthese/;
 
 export const SHORT_TYPES = { initial: 'Initial', intermediaire: 'Intermédiaire', final: 'Final' };
 
-const RASTER_RE = /^data:image\/(png|jpe?g);base64,/i;
-export const okImage = (s) => typeof s === 'string' && RASTER_RE.test(s);
+export { okImage } from './images.js';
 
 export function patientName(patient) {
   const p = patient || {};
@@ -439,14 +438,14 @@ export function buildDocDefinition({ bilan, patient, previousBilans = [], settin
       creator: 'KinéBilan',
       producer: 'KinéBilan (pdfmake)',
     },
-    content,
+    content: breakLongWords(content),
     footer: (currentPage, pageCount) => ({
       margin: [PAGE_MARGINS[0], 10, PAGE_MARGINS[2], 0],
       stack: [
         { canvas: [{ type: 'line', x1: 0, y1: 0, x2: CONTENT_W, y2: 0, lineWidth: 0.4, lineColor: COLORS.rule }] },
         {
           columns: [
-            { text: footerLeft, width: '*' },
+            { text: breakLongWords(footerLeft), width: '*' },
             { text: `Page ${currentPage} / ${pageCount}`, width: 'auto', alignment: 'right' },
           ],
           fontSize: 7.5, color: COLORS.muted, margin: [0, 3, 0, 0],
@@ -470,6 +469,24 @@ export async function fitSynthesisLevel(args, deps, countPages) {
     if (pages <= 1) return level;
   }
   return SYNTHESIS_LEVELS - 1;
+}
+
+const ZWSP = '\u200B';
+const CONTAINERS = new Set(['text', 'stack', 'columns', 'ul', 'ol']);
+/** Inserts zero-width spaces in tokens longer than 30 characters (pdfmake never breaks inside a word). */
+export function breakLongWords(node) {
+  if (typeof node === 'string') return node.length > 30 ? node.replace(/[^\s\u200B]{31,}/g, w => w.replace(/(.{24})(?=.)/g, `$1${ZWSP}`)) : node;
+  if (Array.isArray(node)) return node.map(breakLongWords);
+  if (node && typeof node === 'object') {
+    const out = {};
+    for (const [k, v] of Object.entries(node)) {
+      if (CONTAINERS.has(k)) out[k] = breakLongWords(v);
+      else if (k === 'table' && v && Array.isArray(v.body)) out[k] = { ...v, body: breakLongWords(v.body) };
+      else out[k] = v;
+    }
+    return out;
+  }
+  return node;
 }
 
 /** Removes svg / image nodes (used as a fallback if rendering fails on them). */

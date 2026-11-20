@@ -45,3 +45,25 @@ export const ASHWORTH_OPTIONS = opts([
   ['3', '3 — Augmentation importante, mobilisation passive difficile'],
   ['4', '4 — Segment fixé en flexion ou en extension'],
 ]);
+
+/**
+ * Same rule as the form (js/ui/form-renderer.js isVisible): a field hidden by `showIf` is ignored
+ * everywhere (PDF, synthèse, indicateurs d'évolution), even if a stale value is still stored.
+ */
+export function isFieldVisible(field, sectionValues = {}) {
+  const cond = field && field.showIf;
+  if (!cond) return true;
+  const v = (sectionValues || {})[cond.field];
+  if ('equals' in cond) {
+    if (Array.isArray(cond.equals)) return cond.equals.includes(v);
+    if (Array.isArray(v)) return v.includes(cond.equals);
+    return v === cond.equals;
+  }
+  if (cond.notEmpty) {
+    if (Array.isArray(v)) return v.some(x => x !== 'aucun'); // « Aucun » seul = rien à préciser
+    if (v === null || v === undefined || v === '') return false;
+    if (typeof v === 'object') return Object.keys(v).length > 0;
+    return true;
+  }
+  return true;
+}

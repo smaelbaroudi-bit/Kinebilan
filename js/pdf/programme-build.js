@@ -2,6 +2,9 @@
 import { formatDateFR } from '../utils.js';
 import { COLORS, fmtNum } from './format.js';
 import { patientName } from './build.js';
+import { okImage } from './images.js';
+
+export { okImage };
 
 const PAGE_MARGINS = [34, 30, 34, 44];
 const CONTENT_W = 595.28 - PAGE_MARGINS[0] - PAGE_MARGINS[2];
@@ -14,20 +17,6 @@ const C = {
 };
 
 const BODY = 12;
-const RASTER_RE = /^data:image\/(png|jpe?g);base64,([A-Za-z0-9+/]{12})/i;
-
-/** PNG / JPEG data URL whose bytes really start with a PNG / JPEG signature (pdfmake may hang otherwise). */
-export function okImage(s) {
-  const m = typeof s === 'string' && s.length > 64 ? RASTER_RE.exec(s) : null;
-  if (!m) return false;
-  let head;
-  try { head = atob(m[2]); } catch { return false; }
-  const b = [...head].map(c => c.charCodeAt(0));
-  const png = b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47;
-  const jpg = b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
-  return png || jpg;
-}
-
 // Fallback labels if the library does not export EXERCISE_CATEGORIES.
 const CATEGORY_LABELS = {
   mobilite: 'Mobilité', etirement: 'Étirement', renforcement: 'Renforcement', equilibre: 'Équilibre',

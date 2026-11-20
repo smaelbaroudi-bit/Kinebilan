@@ -31,6 +31,7 @@ const PRECACHE = [
   './js/pdf/build.js',
   './js/pdf/format.js',
   './js/pdf/generate.js',
+  './js/pdf/images.js',
   './js/pdf/programme-build.js',
   './js/pdf/programme-pdf.js',
   './js/pdf/synthese.js',

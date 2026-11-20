@@ -23,11 +23,11 @@ génération PDF bilan (27 ko) et PDF programme (61 ko) sans erreur console. Rec
 
 | ID | Prio | Résumé | Assigné à | État |
 |---|---|---|---|---|
-| QA-001 | M | PNG corrompu (logo/signature) → génération PDF bilan bloquée ; passe la validation d'import | PDF bilan + Frontend (validation import) | Ouvert |
-| QA-002 | M | Motif très long tronqué / motif et diagnostic absents du PDF | PDF bilan | Ouvert |
-| QA-003 | m | Mot sans espace très long déborde de l'encadré patient | PDF bilan | Ouvert |
-| QA-004 | m | « Diagnostic médical » de la synthèse pris dans un autre module | PDF bilan | Ouvert |
-| QA-005 | m | Champs masqués (showIf) repris dans le tableau d'évolution | PDF bilan / indicateurs | Ouvert |
+| QA-001 | M | PNG corrompu (logo/signature) → génération PDF bilan bloquée ; passe la validation d'import | PDF bilan + Frontend (validation import) | **Corrigé** |
+| QA-002 | M | Motif très long tronqué / motif et diagnostic absents du PDF | PDF bilan | **Corrigé** |
+| QA-003 | m | Mot sans espace très long déborde de l'encadré patient | PDF bilan | **Corrigé** |
+| QA-004 | m | « Diagnostic médical » de la synthèse pris dans un autre module | PDF bilan | **Corrigé** |
+| QA-005 | m | Champs masqués (showIf) repris dans le tableau d'évolution | PDF bilan / indicateurs | **Corrigé** |
 | QA-006 | m | Perte aléatoire d'un champ des réglages en saisie rapide | Frontend | Ouvert |
 | QA-007 | m | Signature non validée perdue sans avertissement | Frontend | Ouvert |
 | QA-008 | m | Saisie perdue si fermeture < 600 ms | Frontend | Ouvert |

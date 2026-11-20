@@ -30,6 +30,7 @@ export async function openProgrammePdf(bilanId) {
     console.error(err);
     toast('Erreur lors de la génération du PDF : ' + (err?.message || err), 'error', { duration: 5000 });
   } finally {
-    busy = false;
+    // keep the lock briefly: a double tap must not produce a second PDF
+    setTimeout(() => { busy = false; }, 1500);
   }
 }

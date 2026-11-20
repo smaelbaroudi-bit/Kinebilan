@@ -37,7 +37,7 @@ export async function renderPatient(container, patientId) {
         if (await openPatientForm(patient)) rerender();
       } }, 'Modifier')),
     h('dl', { class: 'info-list' },
-      info('Téléphone', patient.telephone ? h('a', { href: `tel:${patient.telephone.replace(/\s/g, '')}` }, patient.telephone) : ''),
+      info('Téléphone', patient.telephone ? h('a', { class: 'tel-link', href: `tel:${patient.telephone.replace(/\s/g, '')}` }, patient.telephone) : ''),
       info('Profession', patient.profession),
       info('Médecin prescripteur', patient.medecinPrescripteur),
       info('Notes', patient.notes)));
@@ -59,7 +59,8 @@ export async function renderPatient(container, patientId) {
     } }, label);
     const content = h('div', { class: 'action-list' },
       act('Ouvrir', () => { location.hash = `#/bilan/${encodeURIComponent(b.id)}`; }, 'btn-primary'),
-      act('Générer le PDF', () => openBilanPdf(b.id)),
+      act('PDF bilan complet', () => openBilanPdf(b.id, 'complet')),
+      act('PDF synthèse seule (1 page)', () => openBilanPdf(b.id, 'synthese')),
       nbEx(b) ? act(`Programme d'exercices (${nbEx(b)})`, () => { location.hash = `#/programme/${encodeURIComponent(b.id)}`; }) : null,
       nbEx(b) ? act('PDF programme patient', () => openProgrammePdf(b.id)) : null,
       act('Dupliquer', async () => {

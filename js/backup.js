@@ -96,7 +96,28 @@ function cleanValue(v, depth = 0) {
 const str = v => (typeof v === 'string' ? v : typeof v === 'number' && Number.isFinite(v) ? String(v) : '');
 const validId = v => typeof v === 'string' && v.length > 0 && v.length <= MAX_ID;
 const isoOr = (v, d = '') => (typeof v === 'string' && ISO_RE.test(v) ? v : d);
-export const isSafeImageDataURL = v => typeof v === 'string' && v.length <= MAX_IMAGE_DATAURL && RASTER_DATAURL_RE.test(v);
+const MAGIC = {
+  png: b => b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47 && b[4] === 0x0d && b[5] === 0x0a && b[6] === 0x1a && b[7] === 0x0a
+    && b[12] === 0x49 && b[13] === 0x48 && b[14] === 0x44 && b[15] === 0x52, // PNG signature + IHDR chunk
+  jpeg: b => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
+  gif: b => b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x38 && (b[4] === 0x37 || b[4] === 0x39) && b[5] === 0x61,
+  webp: b => b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50,
+};
+/** True if the base64 payload starts with the binary signature of the declared raster type. */
+function hasValidImageSignature(v) {
+  const m = /^data:image\/(png|jpeg|webp|gif);base64,/.exec(v);
+  if (!m) return false;
+  try {
+    const head = atob(v.slice(m[0].length, m[0].length + 24)); // 18 bytes are enough for every check
+    if (head.length < 16) return false;
+    const bytes = Array.from(head, c => c.charCodeAt(0));
+    return MAGIC[m[1]](bytes);
+  } catch {
+    return false;
+  }
+}
+export const isSafeImageDataURL = v => typeof v === 'string' && v.length <= MAX_IMAGE_DATAURL && RASTER_DATAURL_RE.test(v)
+  && hasValidImageSignature(v);
 
 const PATIENT_STRINGS = ['nom', 'prenom', 'telephone', 'profession', 'medecinPrescripteur', 'notes'];
 function sanitizePatient(raw) {

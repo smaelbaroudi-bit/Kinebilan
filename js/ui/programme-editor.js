@@ -5,6 +5,7 @@ import { getBilan, getPatient, getBilans, saveBilan } from '../db.js';
 import { MODULES } from '../schema/index.js';
 import { topbar, toast, confirmDialog, openSheet, field } from './screens/common.js';
 import { previousBilansOf } from './screens/pdf.js';
+import { writeDraft, clearDraft, takeNewerDraft } from './screens/common.js';
 
 const SAVE_DELAY = 600;
 const LEVELS = { 1: 'Débutant', 2: 'Intermédiaire', 3: 'Avancé' };
@@ -25,7 +26,8 @@ async function loadOptional(path) {
 }
 
 const clone = v => (typeof structuredClone === 'function' ? structuredClone(v) : JSON.parse(JSON.stringify(v)));
-const fold = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const fold = s => String(s || '').toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae')
+  .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const lines = s => String(s || '').split('\n').map(l => l.trim()).filter(Boolean);
 
 function parseNum(raw) {
@@ -120,7 +122,9 @@ export async function renderProgrammeEditor(container, { bilanId, onExit, onPdf 
   }
   patient = patient || { nom: '', prenom: '', dateNaissance: '' };
   const ctx = { patient, ageAns: ageFromBirthdate(patient.dateNaissance, bilan.date || undefined), bilan };
-  const prog = normalizeProgramme(bilan.programme);
+  const draftKey = 'programme:' + bilanId;
+  const recovered = takeNewerDraft(draftKey, bilan.programme?.updatedAt || bilan.updatedAt);
+  const prog = normalizeProgramme(recovered || bilan.programme);
   const activeModules = Array.isArray(bilan.modules) ? bilan.modules : [];
 
   // ---------- optional modules (library + suggestions) ----------
@@ -146,7 +150,7 @@ export async function renderProgrammeEditor(container, { bilanId, onExit, onPdf 
     .pop() || null;
 
   // ---------- autosave ----------
-  let dirty = false, timer = null, chain = Promise.resolve(), alive = true;
+  let dirty = false, timer = null, chain = Promise.resolve(), alive = true, inFlight = 0;
   const saveStatus = h('span', { class: 'save-status pe-save', 'aria-live': 'polite' });
   const setSaveStatus = state => {
     saveStatus.dataset.state = state;
@@ -158,13 +162,16 @@ export async function renderProgrammeEditor(container, { bilanId, onExit, onPdf 
     dirty = false;
     const snapshot = serialize(prog);
     setSaveStatus('saving');
+    inFlight++;
     // Re-read the bilan so that only `programme` is written (the bilan editor owns the rest).
     chain = chain.then(async () => {
       const cur = (await getBilan(bilanId)) || bilan;
       bilan = await saveBilan({ ...cur, programme: snapshot });
+      inFlight--;
       prog.updatedAt = snapshot.updatedAt;
-      if (!dirty && !timer) setSaveStatus('saved');
+      if (!dirty && !timer) { setSaveStatus('saved'); if (!inFlight) clearDraft(draftKey); }
     }).catch(err => {
+      inFlight--;
       console.error('saveBilan (programme)', err);
       dirty = true;
       setSaveStatus('error');
@@ -182,8 +189,9 @@ export async function renderProgrammeEditor(container, { bilanId, onExit, onPdf 
     if (dirty) persist();
     await chain;
   }
-  const onVisibility = () => { if (!root.isConnected) return cleanup(); if (document.visibilityState === 'hidden') flush(); };
-  const onLeave = () => { flush(); if (!root.isConnected) cleanup(); };
+  const saveDraftNow = () => { if (dirty || timer || inFlight) writeDraft(draftKey, serialize(prog)); };
+  const onVisibility = () => { if (!root.isConnected) return cleanup(); if (document.visibilityState === 'hidden') { saveDraftNow(); flush(); } };
+  const onLeave = e => { if (e?.type === 'pagehide') saveDraftNow(); flush(); if (!root.isConnected) cleanup(); };
   document.addEventListener('visibilitychange', onVisibility);
   window.addEventListener('pagehide', onLeave);
   window.addEventListener('hashchange', onLeave);
@@ -298,7 +306,9 @@ export async function renderProgrammeEditor(container, { bilanId, onExit, onPdf 
                     ? h('span', { class: 'chip chip-sm chip-success pe-added' }, '✓ Ajouté')
                     : h('button', { type: 'button', class: 'btn btn-sm pe-add-btn', 'aria-label': `Ajouter ${ex?.title || s.exerciseId}`,
                         onclick: () => { addExercise(s.exerciseId, s.dosage); scheduleSave(); renderAll(); } }, '+ Ajouter'),
-                  added ? null : proWarning(ex?.contraindications, s.warnings, { compact: true }));
+                  added ? null : (s.warnings?.length
+                    ? proWarning([], s.warnings, { compact: true })
+                    : proWarning(ex?.contraindications, [], { compact: true })));
               })),
               pending.length > 1 ? h('button', { type: 'button', class: 'btn btn-block pe-add-all', onclick: () => {
                 const n = addSuggestions(pending);
@@ -636,4 +646,5 @@ export async function renderProgrammeEditor(container, { bilanId, onExit, onPdf 
   renderAll();
   renderGeneral();
   container.replaceChildren(root);
+  if (recovered) { dirty = true; persist(); toast('Modifications non enregistrées récupérées.', 'info'); }
 }

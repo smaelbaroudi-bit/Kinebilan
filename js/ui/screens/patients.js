@@ -6,7 +6,8 @@ import { topbar, toast } from './common.js';
 import { openBackupExport } from './settings.js';
 import { openPatientForm } from './patient-form.js';
 
-const norm = s => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const norm = s => (s || '').toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae')
+  .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 export async function renderPatients(container) {
   const [patients, bilans, backup] = await Promise.all([getPatients(), getAllBilans(), backupStatus()]);

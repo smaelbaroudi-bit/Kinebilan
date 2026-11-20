@@ -325,6 +325,11 @@ input, select, textarea { font-size: 16px; }
 .modal-actions { display: flex; gap: var(--space-2); margin-top: var(--space-4); }
 .modal-actions .btn { flex: 1; }
 .action-list { display: grid; gap: var(--space-2); }
+.pdf-choice { flex-direction: column; gap: 0; min-height: 60px; padding-top: var(--space-2); padding-bottom: var(--space-2); line-height: 1.25; }
+.pdf-choice-title { font-weight: 650; }
+.pdf-choice-sub { font-size: 13px; font-weight: 400; opacity: .85; }
+.tel-link { display: inline-flex; align-items: center; min-height: var(--tap); }
+.info-row:has(.tel-link) dt { align-self: center; }
 
 /* ---------- Empty state ---------- */
 .empty-state { text-align: center; padding: var(--space-5) var(--space-4); margin-top: 10vh; }
@@ -352,6 +357,7 @@ input, select, textarea { font-size: 16px; }
 @media (prefers-color-scheme: dark) {
   .toast { background: #e4eeef; color: #0b1416; }
   .toast-success, .toast-error, .toast-warning { color: #0b1416; }
+  .btn-danger { color: #0b1416; } /* QA-013: dark text on the light red of dark mode */
 }
 
 /* ---------- Patient screen ---------- */

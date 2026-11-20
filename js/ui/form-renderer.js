@@ -418,7 +418,8 @@ const renderers = {
       items.map((it, idx) => {
         const name = 'q-' + uid();
         return h('fieldset', { class: 'f-q-item' },
-          h('legend', { class: 'f-q-item-label' }, h('span', { class: 'f-q-num' }, `${idx + 1}.`), ' ', it.label),
+          h('legend', { class: 'f-q-item-label' }, h('span', { class: 'f-q-num' }, `${idx + 1}.`), ' ',
+            String(it.label ?? '').replace(/^\s*\d+\s*[.)\-–]\s*/, '')), // labels may already be numbered (QA-016)
           h('div', { class: 'f-q-options' }, (it.options || []).map(o => {
             const input = h('input', { type: 'radio', name, value: String(o.value),
               checked: answers[it.id] === o.value });

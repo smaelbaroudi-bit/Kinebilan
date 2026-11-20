@@ -200,7 +200,7 @@
 .sig-primary {
   background: var(--color-primary, #1f6feb);
   border-color: var(--color-primary, #1f6feb);
-  color: #ffffff;
+  color: var(--color-primary-contrast, #ffffff);
   font-weight: 600;
 }
 .sig-btn:disabled { opacity: 0.45; cursor: default; }

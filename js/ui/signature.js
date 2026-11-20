@@ -96,7 +96,8 @@ export function createSignaturePad(value, onChange) {
     }
     redraw();
   });
-  const end = e => { if (current && current.id === e.pointerId) { current = null; redraw(); updateUi(); } };
+  // QA-007: each finished stroke is saved automatically (a pad left without « Valider » no longer loses it)
+  const end = e => { if (current && current.id === e.pointerId) { current = null; redraw(); validate(true); } };
   canvas.addEventListener('pointerup', end);
   canvas.addEventListener('pointercancel', end);
 
@@ -107,10 +108,10 @@ export function createSignaturePad(value, onChange) {
     if (typeof onChange === 'function') onChange('');
   }
 
-  function validate() {
+  function validate(auto) {
     const url = croppedPng();
     dirty = false; updateUi();
-    status.textContent = url ? 'Signature enregistrée.' : '';
+    status.textContent = url ? (auto === true ? 'Signature enregistrée automatiquement.' : 'Signature enregistrée.') : '';
     if (typeof onChange === 'function') onChange(url);
   }
 

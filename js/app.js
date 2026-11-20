@@ -3,7 +3,7 @@ import { h } from './utils.js';
 import { renderPatients } from './ui/screens/patients.js';
 import { renderPatient } from './ui/screens/patient.js';
 import { renderSettings } from './ui/screens/settings.js';
-import { openBilanPdf } from './ui/screens/pdf.js';
+import { chooseBilanPdf } from './ui/screens/pdf.js';
 import { openProgrammePdf } from './ui/screens/programme-pdf-action.js';
 import { toast } from './ui/screens/common.js';
 import { getBilan } from './db.js';
@@ -42,7 +42,7 @@ async function renderBilan(container, bilanId) {
       const b = await getBilan(bilanId);
       location.hash = b ? `#/patient/${encodeURIComponent(b.patientId)}` : '#/';
     },
-    onPdf: id => openBilanPdf(id || bilanId),
+    onPdf: id => chooseBilanPdf(id || bilanId),
   });
 }
 
@@ -68,7 +68,7 @@ async function renderProgramme(container, bilanId) {
 async function router() {
   const token = ++renderToken;
   // Close any sheet/dialog left open (e.g. browser back while a sheet is shown)
-  document.querySelectorAll('.backdrop').forEach(el => el.remove());
+  document.querySelectorAll('.backdrop, .be-sheet-backdrop').forEach(el => el.remove());
   document.body.classList.remove('no-scroll');
   const route = parseRoute();
   const container = h('div', { class: 'view', dataset: { route: route.name } });
@@ -103,7 +103,7 @@ if (navigator.storage?.persist) {
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').then(reg => {
-      reg.addEventListener('updatefound', () => {
+      reg?.addEventListener('updatefound', () => {
         const nw = reg.installing;
         nw?.addEventListener('statechange', () => {
           if (nw.state === 'installed' && navigator.serviceWorker.controller) {

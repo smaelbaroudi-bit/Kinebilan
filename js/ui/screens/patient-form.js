@@ -23,6 +23,13 @@ export function openPatientForm(patient = null) {
     const form = h('form', { class: 'form', novalidate: true, onsubmit: async e => {
       e.preventDefault();
       if (!nom.value.trim()) { nom.focus(); toast('Le nom est obligatoire.', 'warning'); return; }
+      const today = new Date();
+      const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+      if (dateNaissance.value && (dateNaissance.value > todayIso || dateNaissance.value < '1900-01-01')) {
+        dateNaissance.focus();
+        toast('Date de naissance invalide (dans le futur ou avant 1900).', 'warning');
+        return;
+      }
       try {
         saved = await savePatient({
           ...p,

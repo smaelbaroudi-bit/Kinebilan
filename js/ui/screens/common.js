@@ -114,3 +114,44 @@ export function readFileAsDataURL(file) {
     r.readAsDataURL(file);
   });
 }
+
+// Emergency draft (QA-008): IndexedDB writes started on pagehide may never complete, so the latest
+// unsaved state is also written synchronously to localStorage, re-applied on next load if it is more
+// recent than the stored record, then erased. Every access is guarded (private mode, quota, disabled storage).
+const PREFIX = 'kinebilan-secours:';
+
+/** Synchronous write of { savedAt, data }. */
+export function writeDraft(key, data) {
+  try {
+    localStorage.setItem(PREFIX + key, JSON.stringify({ savedAt: new Date().toISOString(), data }));
+    return true;
+  } catch (err) {
+    console.warn('Brouillon de secours non écrit', err);
+    return false;
+  }
+}
+
+/** -> { savedAt, data } | null */
+export function readDraft(key) {
+  try {
+    const raw = localStorage.getItem(PREFIX + key);
+    if (!raw) return null;
+    const d = JSON.parse(raw);
+    return d && typeof d.savedAt === 'string' && d.data && typeof d.data === 'object' ? d : null;
+  } catch {
+    return null;
+  }
+}
+
+export function clearDraft(key) {
+  try { localStorage.removeItem(PREFIX + key); } catch { /* ignore */ }
+}
+
+/** Returns the draft data if it is newer than `storedUpdatedAt` (ISO), otherwise erases it and returns null. */
+export function takeNewerDraft(key, storedUpdatedAt) {
+  const d = readDraft(key);
+  if (!d) return null;
+  if (!storedUpdatedAt || d.savedAt > storedUpdatedAt) return d.data;
+  clearDraft(key);
+  return null;
+}

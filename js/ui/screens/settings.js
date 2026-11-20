@@ -4,6 +4,7 @@ import { getSettings, saveSettings, clearAll, importAll } from '../../db.js';
 import { exportBackup, pickBackupFile, openBackupFile, unlockBackup, backupStatus, MIN_PASSWORD_LENGTH } from '../../backup.js';
 import { passwordStrength } from '../../crypto.js';
 import { topbar, toast, confirmDialog, field, readFileAsDataURL, openSheet } from './common.js';
+import { writeDraft, clearDraft, takeNewerDraft } from './common.js';
 
 const MAX_LOGO = 400;
 const MAX_LOGO_FILE = 15 * 1024 * 1024;
@@ -165,20 +166,54 @@ const FIELDS = [
 ];
 
 export async function renderSettings(container) {
-  let settings = await getSettings();
+  const settings = await getSettings();
   const status = h('span', { class: 'save-status muted', 'aria-live': 'polite' });
 
-  const persist = async () => {
-    try {
-      settings = await saveSettings(settings);
-      status.textContent = 'Enregistré';
-      setTimeout(() => { status.textContent = ''; }, 1500);
-    } catch (err) {
+  // QA-006: serialized saves of a copy of the single, always up-to-date `settings` object
+  // (the object is never replaced by an older snapshot returned by a save).
+  // QA-008: synchronous emergency copy on pagehide / background, re-applied on next load.
+  const DRAFT = 'settings';
+  // No timestamp in settings (backup format unchanged): a draft only exists while a save is pending.
+  const recovered = takeNewerDraft(DRAFT, null);
+  if (recovered) Object.assign(settings, recovered);
+  let chain = Promise.resolve(), pending = 0, unsaved = !!recovered;
+  const persist = () => {
+    unsaved = false;
+    pending++;
+    const snapshot = { ...settings };
+    chain = chain.then(() => saveSettings(snapshot)).then(() => {
+      pending--;
+      if (!pending && !unsaved) {
+        clearDraft(DRAFT);
+        status.textContent = 'Enregistré';
+        setTimeout(() => { status.textContent = ''; }, 1500);
+      }
+    }).catch(err => {
+      pending--;
+      unsaved = true;
       console.error(err);
       toast("Erreur d'enregistrement des réglages", 'error');
-    }
+    });
+    return chain;
   };
-  const persistLater = debounce(persist, 500);
+  const persistDebounced = debounce(persist, 500);
+  const persistLater = Object.assign(() => { unsaved = true; persistDebounced(); },
+    { flush: () => { if (unsaved) persistDebounced.flush(); } });
+  const onHide = () => {
+    if (!document.body.contains(status)) { // screen left: stop listening
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', onHide);
+      return;
+    }
+    if (unsaved || pending) writeDraft(DRAFT, { ...settings });
+    persistLater.flush();
+  };
+  const onVisibility = () => { if (document.visibilityState === 'hidden') onHide(); };
+  const onRoute = () => { persistLater.flush(); window.removeEventListener('hashchange', onRoute); };
+  window.addEventListener('hashchange', onRoute);
+  document.addEventListener('visibilitychange', onVisibility);
+  window.addEventListener('pagehide', onHide);
+  if (recovered) persist();
 
   const inputs = FIELDS.map(([key, label, attrs]) => {
     const input = h('input', { class: 'input', name: key, value: settings[key] || '', autocomplete: 'off', ...attrs,
@@ -215,7 +250,8 @@ export async function renderSettings(container) {
   import('../signature.js').then(({ createSignaturePad }) => {
     sigHost.replaceChildren(createSignaturePad(settings.signature || '', dataUrl => {
       settings.signature = dataUrl || '';
-      persistLater();
+      unsaved = true;
+      persist(); // discrete event (end of stroke): saved at once (QA-007)
     }));
   }).catch(err => {
     console.warn(err);

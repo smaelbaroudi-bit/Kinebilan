@@ -4,6 +4,7 @@ import { getBilan, getPatient, saveBilan, getBilans } from '../db.js';
 import { getSectionsForBilan, MODULES } from '../schema/index.js';
 import { renderSection, countFilled, isFilled } from './form-renderer.js';
 import { toast, confirmDialog } from './screens/common.js';
+import { writeDraft, clearDraft, takeNewerDraft } from './screens/common.js';
 
 const SAVE_DELAY = 600;
 const MODULE_CATEGORIES = ['Musculo-squelettique', 'Gériatrie', 'Neurologique', 'Respiratoire'];
@@ -39,6 +40,14 @@ export async function renderBilanEditor(container, { bilanId, onExit, onPdf } = 
   bilan.data = bilan.data || {};
   bilan.modules = Array.isArray(bilan.modules) ? bilan.modules : [];
 
+  // QA-008: re-apply an emergency draft written on pagehide if it is newer than the stored bilan.
+  const draftKey = 'bilan:' + bilan.id;
+  const recovered = takeNewerDraft(draftKey, bilan.updatedAt);
+  if (recovered && recovered.id === bilan.id) {
+    bilan = { ...bilan, ...recovered, id: bilan.id, patientId: bilan.patientId, programme: bilan.programme,
+      data: recovered.data || bilan.data, modules: Array.isArray(recovered.modules) ? recovered.modules : bilan.modules };
+  }
+
   let allBilans = [];
   try { allBilans = (await getBilans(bilan.patientId)) || []; } catch (e) { console.warn('getBilans', e); }
 
@@ -48,7 +57,7 @@ export async function renderBilanEditor(container, { bilanId, onExit, onPdf } = 
   syncCtx();
 
   // ---------- autosave ----------
-  let dirty = false, timer = null, chain = Promise.resolve(), alive = true;
+  let dirty = false, timer = null, chain = Promise.resolve(), alive = true, inFlight = 0;
   const saveStatus = h('span', { class: 'be-save', 'aria-live': 'polite' });
   const setSaveStatus = (state) => {
     saveStatus.dataset.state = state;
@@ -60,15 +69,18 @@ export async function renderBilanEditor(container, { bilanId, onExit, onPdf } = 
     dirty = false;
     const snapshot = bilan;
     setSaveStatus('saving');
+    inFlight++;
     // The programme editor owns `programme`: keep the latest stored version.
     chain = chain.then(async () => {
       const stored = await getBilan(snapshot.id).catch(() => null);
       return saveBilan(stored && 'programme' in stored ? { ...snapshot, programme: stored.programme } : snapshot);
     }).then(saved => {
+      inFlight--;
       if (saved) bilan = { ...bilan, createdAt: saved.createdAt, updatedAt: saved.updatedAt, id: saved.id };
       syncCtx();
-      if (!dirty && !timer) setSaveStatus('saved');
+      if (!dirty && !timer) { setSaveStatus('saved'); if (!inFlight) clearDraft(draftKey); }
     }).catch(err => {
+      inFlight--;
       console.error('saveBilan', err);
       dirty = true;
       setSaveStatus('error');
@@ -93,11 +105,15 @@ export async function renderBilanEditor(container, { bilanId, onExit, onPdf } = 
     refreshAlerts();
   }
 
+  // Synchronous emergency copy: the async IndexedDB write may not finish before the page dies.
+  const saveDraftNow = () => {
+    if (dirty || timer || inFlight) { const { programme, ...rest } = bilan; writeDraft(draftKey, rest); }
+  };
   const onVisibility = () => {
     if (!root.isConnected) return cleanup();
-    if (document.visibilityState === 'hidden') flush();
+    if (document.visibilityState === 'hidden') { saveDraftNow(); flush(); }
   };
-  const onPageHide = () => { if (root.isConnected) flush(); };
+  const onPageHide = () => { if (root.isConnected) { saveDraftNow(); flush(); } };
   document.addEventListener('visibilitychange', onVisibility);
   window.addEventListener('pagehide', onPageHide);
   function cleanup() {
@@ -225,7 +241,14 @@ export async function renderBilanEditor(container, { bilanId, onExit, onPdf } = 
 
   const dateInput = h('input', {
     type: 'date', class: 'f-input be-date', 'aria-label': 'Date du bilan', value: bilan.date || '',
-    onchange: (e) => { update({ date: e.target.value }); refreshAge(); renderSections(); },
+    onchange: (e) => {
+      if (!e.target.value) { // QA-010: the date is mandatory (lists, comparisons, file names)
+        e.target.value = bilan.date || '';
+        toast('La date du bilan est obligatoire.', 'warning');
+        return;
+      }
+      update({ date: e.target.value }); refreshAge(); renderSections();
+    },
   });
 
   const statusBadge = h('span', { class: 'be-status' });
@@ -242,7 +265,7 @@ export async function renderBilanEditor(container, { bilanId, onExit, onPdf } = 
     h('div', { class: 'be-header-row' },
       h('button', { type: 'button', class: 'btn btn-ghost be-back', 'aria-label': 'Retour', onclick: exit }, '‹'),
       h('div', { class: 'be-who' },
-        h('div', { class: 'be-name' }, fullName, ageEl),
+        h('div', { class: 'be-name' }, h('span', { class: 'be-name-text' }, fullName), ageEl),
         h('div', { class: 'be-meta' }, statusBadge, alertChip, saveStatus)),
       h('button', { type: 'button', class: 'btn btn-ghost be-toc-btn', 'aria-label': 'Sommaire', onclick: () => openToc() }, '☰'),
       h('button', { type: 'button', class: 'btn btn-primary be-pdf-btn', onclick: pdf }, 'PDF')),
@@ -448,5 +471,10 @@ export async function renderBilanEditor(container, { bilanId, onExit, onPdf } = 
   // Default: open the first section (or the modules picker if nothing else).
   setOpen(sectionEntries[0]?.section.id || '__modules', { scroll: false });
   container.replaceChildren(root);
+  if (recovered) {
+    dirty = true;
+    persist();
+    toast('Saisie non enregistrée récupérée.', 'info');
+  }
   loadOptional('../automation/alerts.js').then(m => { alertsMod = m; if (alive) refreshAlerts(); });
 }

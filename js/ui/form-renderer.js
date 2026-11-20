@@ -69,7 +69,10 @@ export function isVisible(field, sectionValues = {}) {
     if (Array.isArray(v)) return v.includes(cond.equals);
     return v === cond.equals;
   }
-  if (cond.notEmpty) return notEmpty(v);
+  if (cond.notEmpty) {
+    if (Array.isArray(v)) return v.some(x => x !== 'aucun'); // « Aucun » seul = rien à préciser
+    return notEmpty(v);
+  }
   return true;
 }
 
@@ -251,7 +254,10 @@ const renderers = {
   checkboxes(field, value, onChange) {
     let current = Array.isArray(value) ? value : [];
     const group = chipGroup(field.options || [], v => current.includes(v), v => {
-      current = current.includes(v) ? current.filter(x => x !== v) : [...current, v];
+      const exclusive = new Set((field.options || []).filter(o => o.exclusive).map(o => o.value));
+      if (current.includes(v)) current = current.filter(x => x !== v);
+      else if (exclusive.has(v)) current = [v];                       // « Aucun » efface les autres choix
+      else current = [...current.filter(x => !exclusive.has(x)), v];  // un choix efface « Aucun »
       onChange(current);
     }, { multi: true, label: field.label });
     return fieldShell(field, group);

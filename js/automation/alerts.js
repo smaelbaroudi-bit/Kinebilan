@@ -36,14 +36,18 @@ export function detectRedFlags(bilan) {
   };
 
   // 1) Cases « drapeaux rouges » cochées (tronc commun et périnéologie) : libellés du schéma.
-  const checked = (sid, fid) => {
+  const checked = (sid, fid, prefix = '') => {
     const field = byId[sid]?.fields.find(f => f.id === fid);
     const v = get(sid, fid);
     if (!field || !Array.isArray(v)) return;
-    for (const opt of field.options || []) if (v.includes(opt.value)) add(opt.label, sid);
+    for (const opt of field.options || []) {
+      if (opt.value === 'aucun' || opt.exclusive) continue; // « Aucun … retrouvé » n'est pas une alerte
+      if (v.includes(opt.value)) add(prefix + opt.label, sid);
+    }
   };
   checked('drapeaux', 'rouges');
   checked('perineo_symptomes', 'drapeaux');
+  checked('suivi', 'evolution_inattendue', 'Évolution inattendue : ');
 
   // 2) Douleur : allure non mécanique (nocturne / permanente + inflammatoire), si non déjà cochée.
   const type = get('douleur', 'type');

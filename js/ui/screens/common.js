@@ -155,3 +155,18 @@ export function takeNewerDraft(key, storedUpdatedAt) {
   clearDraft(key);
   return null;
 }
+
+// ---------- pending saves before a programmatic reload (service worker update, OPT-2) ----------
+const flushHooks = new Set();
+
+/** Registers `fn` (sync or async: write the emergency draft, then finish the pending save). Returns the unregister function. */
+export function addFlushHook(fn) {
+  flushHooks.add(fn);
+  return () => flushHooks.delete(fn);
+}
+
+/** Runs every registered hook; resolves when all are done or after `timeoutMs` (drafts are written synchronously first). */
+export async function flushPendingSaves(timeoutMs = 3000) {
+  const runs = [...flushHooks].map(fn => { try { return Promise.resolve(fn()).catch(err => console.warn(err)); } catch (err) { console.warn(err); return null; } });
+  await Promise.race([Promise.all(runs), new Promise(r => setTimeout(r, timeoutMs))]);
+}

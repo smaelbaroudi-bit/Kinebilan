@@ -80,11 +80,12 @@ export async function savePatient(patient) {
 
 export async function deletePatient(id) {
   const db = await openDB();
-  const tx = db.transaction(['patients', 'bilans'], 'readwrite');
+  const tx = db.transaction(['patients', 'bilans', 'settings'], 'readwrite');
   tx.objectStore('patients').delete(id);
   const idx = tx.objectStore('bilans').index('patientId');
   const keys = await reqP(idx.getAllKeys(id));
   for (const k of keys) tx.objectStore('bilans').delete(k);
+  await updateBilanIndex(tx.objectStore('settings'), entries => { for (const k of keys) delete entries[k]; });
   await txDone(tx);
 }
 
@@ -116,12 +117,60 @@ export async function saveBilan(bilan) {
     createdAt: bilan.createdAt || now,
     updatedAt: now,
   };
-  await reqP((await store('bilans', 'readwrite')).put(b));
+  const db = await openDB();
+  const tx = db.transaction(['bilans', 'settings'], 'readwrite');
+  tx.objectStore('bilans').put(b);
+  await updateBilanIndex(tx.objectStore('settings'), entries => { entries[b.id] = bilanSummary(b); });
+  await txDone(tx);
   return b;
 }
 
 export async function deleteBilan(id) {
-  await reqP((await store('bilans', 'readwrite')).delete(id));
+  const db = await openDB();
+  const tx = db.transaction(['bilans', 'settings'], 'readwrite');
+  tx.objectStore('bilans').delete(id);
+  await updateBilanIndex(tx.objectStore('settings'), entries => { delete entries[id]; });
+  await txDone(tx);
+}
+
+// ---- Bilan dates summary (OPT-7) ----
+// Settings record { key: 'bilanIndex', v: 1, entries: { [bilanId]: [patientId, date] } }, updated in the same
+// transaction as every bilan write, so the patient list no longer deserializes every full bilan.
+// No IndexedDB version change. Missing or inconsistent (count differs) -> rebuilt once from the bilans store.
+// Internal: not exported in backups (exportAll only reads the 'cabinet' record).
+const BILAN_INDEX = 'bilanIndex';
+const bilanSummary = b => [b.patientId, b.date || ''];
+
+async function updateBilanIndex(settingsStore, mutate) {
+  const cur = await reqP(settingsStore.get(BILAN_INDEX));
+  if (!cur || cur.v !== 1 || !cur.entries) { settingsStore.delete(BILAN_INDEX); return; } // rebuilt on next read
+  mutate(cur.entries);
+  settingsStore.put(cur);
+}
+
+/** -> Map(patientId -> date 'YYYY-MM-DD' of the most recent bilan) */
+export async function getLastBilanDates() {
+  const db = await openDB();
+  let tx = db.transaction(['bilans', 'settings'], 'readonly');
+  const [idx, count] = await Promise.all([
+    reqP(tx.objectStore('settings').get(BILAN_INDEX)), reqP(tx.objectStore('bilans').count()),
+  ]);
+  if (!count) return new Map(); // nothing to summarize: no record written (an emptied base stays empty)
+  let entries = idx && idx.v === 1 && idx.entries;
+  if (!entries || Object.keys(entries).length !== count) {
+    // Single read-write transaction: no bilan write can slip between the full read and the stored summary.
+    tx = db.transaction(['bilans', 'settings'], 'readwrite');
+    const all = await reqP(tx.objectStore('bilans').getAll());
+    entries = {};
+    for (const b of all) entries[b.id] = bilanSummary(b);
+    tx.objectStore('settings').put({ key: BILAN_INDEX, v: 1, entries });
+    await txDone(tx);
+  }
+  const last = new Map();
+  for (const [patientId, date] of Object.values(entries)) {
+    if (!last.has(patientId) || date >= last.get(patientId)) last.set(patientId, date);
+  }
+  return last;
 }
 
 // ---- Settings ----
@@ -205,6 +254,7 @@ export async function importAll(dump, { merge = true } = {}) {
     merged.key = 'cabinet';
     ss.put(merged);
   }
+  ss.delete(BILAN_INDEX); // rebuilt on next read
   await txDone(tx);
   return { patients: np, bilans: nb };
 }

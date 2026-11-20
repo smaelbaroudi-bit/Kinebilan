@@ -4,7 +4,7 @@ import { getBilan, getPatient, saveBilan, getBilans } from '../db.js';
 import { getSectionsForBilan, MODULES } from '../schema/index.js';
 import { renderSection, countFilled, isFilled } from './form-renderer.js';
 import { toast, confirmDialog } from './screens/common.js';
-import { writeDraft, clearDraft, takeNewerDraft } from './screens/common.js';
+import { writeDraft, clearDraft, takeNewerDraft, addFlushHook } from './screens/common.js';
 
 const SAVE_DELAY = 600;
 const MODULE_CATEGORIES = ['Musculo-squelettique', 'Gériatrie', 'Neurologique', 'Respiratoire'];
@@ -116,9 +116,11 @@ export async function renderBilanEditor(container, { bilanId, onExit, onPdf } = 
   const onPageHide = () => { if (root.isConnected) { saveDraftNow(); flush(); } };
   document.addEventListener('visibilitychange', onVisibility);
   window.addEventListener('pagehide', onPageHide);
+  const removeFlushHook = addFlushHook(async () => { saveDraftNow(); await flush(); });
   function cleanup() {
     if (!alive) return;
     alive = false;
+    removeFlushHook();
     document.removeEventListener('visibilitychange', onVisibility);
     window.removeEventListener('pagehide', onPageHide);
     closeToc();

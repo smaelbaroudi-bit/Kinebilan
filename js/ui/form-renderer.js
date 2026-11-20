@@ -2,6 +2,7 @@
 import { h, uid } from '../utils.js';
 import { SCALES } from '../schema/index.js';
 import { createBodyChart } from './bodychart.js';
+import { isFieldVisible } from '../schema/helpers.js';
 
 const MMT_GRADES = ['0', '1', '2', '3', '4-', '4', '4+', '5'];
 const TEST_RESULTS = [
@@ -52,29 +53,8 @@ export function isFilled(field, value) {
   }
 }
 
-function notEmpty(v) {
-  if (v === null || v === undefined || v === '') return false;
-  if (Array.isArray(v)) return v.length > 0;
-  if (typeof v === 'object') return Object.keys(v).length > 0;
-  return true;
-}
-
-/** Evaluates field.showIf against the values of the same section. */
-export function isVisible(field, sectionValues = {}) {
-  const cond = field.showIf;
-  if (!cond) return true;
-  const v = sectionValues[cond.field];
-  if ('equals' in cond) {
-    if (Array.isArray(cond.equals)) return cond.equals.includes(v);
-    if (Array.isArray(v)) return v.includes(cond.equals);
-    return v === cond.equals;
-  }
-  if (cond.notEmpty) {
-    if (Array.isArray(v)) return v.some(x => x !== 'aucun'); // « Aucun » seul = rien à préciser
-    return notEmpty(v);
-  }
-  return true;
-}
+/** Evaluates field.showIf against the values of the same section — single rule shared with the PDF and the indicators. */
+export const isVisible = isFieldVisible;
 
 /** { filled, total } over visible, value-bearing fields. */
 export function countFilled(section, sectionValues = {}) {

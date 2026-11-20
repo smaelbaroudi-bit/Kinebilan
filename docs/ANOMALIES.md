@@ -45,14 +45,14 @@ génération PDF bilan (27 ko) et PDF programme (61 ko) sans erreur console. Rec
 
 | ID | Prio | Résumé | État |
 |---|---|---|---|
-| OPT-1 | M | pdfmake (1 Mo) chargé au démarrage : liste à 25,7 s en 3G lente au lieu de 8,8 s → chargement à la demande | Planifié (après Frontend) |
-| OPT-2 | M | Mise à jour du service worker : versions mélangées pendant la transition → bandeau « Nouvelle version — Recharger » | Planifié |
-| OPT-3 | m | CACHE_VERSION calculée automatiquement (hash du contenu) | Planifié |
-| OPT-4 | m | 19 fichiers téléchargés deux fois au premier chargement ; icônes PNG lourdes (25 % du poids) | Planifié |
-| OPT-5 | m | `formatDosage` en double (l'éditeur ignore le repos) ; logique showIf dupliquée dans le formulaire | Planifié |
-| OPT-6 | m | Aucun test automatisé versionné → petits tests node (scores, indicateurs, nextBdkDue, chiffrement) | Planifié |
-| OPT-7 | m | Liste patients charge tous les bilans complets (1 s pour 600 bilans) | Planifié |
+| OPT-1 | M | pdfmake (1 Mo) chargé au démarrage : liste à 25,7 s en 3G lente au lieu de 8,8 s → chargement à la demande | **Corrigé** : `loadPdfMake()` ; liste 25,7 → 8,9 s (Slow 3G, CPU ×4) |
+| OPT-2 | M | Mise à jour du service worker : versions mélangées pendant la transition → bandeau « Nouvelle version — Recharger » | **Corrigé** : SW en attente + bandeau « Recharger », sauvegardes vidées, un seul rechargement |
+| OPT-3 | m | CACHE_VERSION calculée automatiquement (hash du contenu) | **Corrigé** : hash SHA-256 (8 car.) par `tools/gen-precache.mjs`, contrôlé par les tests |
+| OPT-4 | m | 19 fichiers téléchargés deux fois au premier chargement ; icônes PNG lourdes (25 % du poids) | **Corrigé** : précache conditionnel (19 → 1 fichier en double : index.html, 1 ko) ; icônes 421 → 54 ko (sans perte) |
+| OPT-5 | m | `formatDosage` en double (l'éditeur ignore le repos) ; logique showIf dupliquée dans le formulaire | **Corrigé** : `js/exercises/format.js` unique (repos affiché partout) ; formulaire sur `isFieldVisible` |
+| OPT-6 | m | Aucun test automatisé versionné → petits tests node (scores, indicateurs, nextBdkDue, chiffrement) | **Corrigé** : `node tests/run.mjs` (27 tests) |
+| OPT-7 | m | Liste patients charge tous les bilans complets (1 s pour 600 bilans) | **Corrigé** : résumé des dates (sans changement de version IndexedDB) ; `renderPatients` 830 → 80 ms |
 | OPT-8 | m | Import en fusion : un patient supprimé réapparaît si on réimporte une ancienne sauvegarde | À arbitrer |
 | OPT-9 | C | PDF complet 12 modules : 9 s (6 rendus pour ajuster la synthèse) — acceptable en V1 | Accepté |
 | QA-018 | m | Double appui sur « PDF » → 2 PDF | **Corrigé** (Frontend) |
-| QA-019 | C | Marques du schéma corporel : zone tactile 30 px (< 44 px) | Ouvert |
+| QA-019 | C | Marques du schéma corporel : zone tactile 30 px (< 44 px) | **Corrigé** : zone de toucher invisible de 46 px à l'écran, rendu inchangé |

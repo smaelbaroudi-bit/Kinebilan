@@ -6,7 +6,8 @@ import {
 } from './body-paths.js';
 
 const TAP_SLOP = 10;      // px of movement still counted as a tap
-const HIT_RADIUS = 20;    // view units; ≈ 34 px diameter at the smallest mobile size
+const HIT_RADIUS = 30;    // view units: fallback radius of the invisible hit circle while the chart has no size yet
+const HIT_PX = 46;        // QA-019: on-screen diameter of the hit circle (≥ 44 px), whatever the chart width
 
 function toNode(sh) {
   const el = h('svg:' + sh.tag, sh.attrs);
@@ -77,6 +78,16 @@ export function createBodyChart(value, onChange) {
     return h('figure', { class: 'bc-view' }, h('figcaption', { class: 'bc-view-title' }, v.label), svg);
   });
 
+  // Invisible hit circles keep a constant on-screen size (the drawn mark is unchanged).
+  let hitR = HIT_RADIUS;
+  function updateHitRadius() {
+    const w = viewEls[0].lastChild.getBoundingClientRect().width;
+    if (!(w > 0)) return;
+    hitR = Math.round((HIT_PX / 2) * (VIEW_W / w) * 10) / 10;
+    for (const v of VIEWS) layers[v.id].querySelectorAll('.bc-hit').forEach(c => c.setAttribute('r', hitR));
+  }
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(updateHitRadius).observe(viewEls[0].lastChild);
+
   function attachTap(svg, viewId) {
     let start = null;
     svg.addEventListener('pointerdown', e => {
@@ -110,7 +121,7 @@ export function createBodyChart(value, onChange) {
     marks.forEach((m, i) => {
       const g = h('svg:g', { class: 'bc-mark', 'data-mark-index': String(i), role: 'button',
         'aria-label': `${KIND_BY_ID[m.kind].label}${m.intensity !== undefined ? ' ' + m.intensity + '/10' : ''} — toucher pour supprimer` },
-        h('svg:circle', { cx: m.x * VIEW_W, cy: m.y * VIEW_H, r: HIT_RADIUS, fill: 'transparent', class: 'bc-hit' }),
+        h('svg:circle', { cx: m.x * VIEW_W, cy: m.y * VIEW_H, r: hitR, fill: 'transparent', class: 'bc-hit' }),
         markShapes(m, 8).map(toNode));
       layers[m.view].appendChild(g);
     });

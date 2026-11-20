@@ -337,6 +337,18 @@ input, select, textarea { font-size: 16px; }
 .empty-state-icon { font-size: 44px; margin-bottom: var(--space-3); opacity: .7; }
 .empty-state h2 { font-size: 20px; }
 
+/* ---------- Update banner (service worker, OPT-2) ---------- */
+.update-banner {
+  position: fixed; z-index: 110; left: var(--space-3); right: var(--space-3);
+  top: calc(env(safe-area-inset-top, 0px) + var(--space-2));
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
+  max-width: 520px; margin: 0 auto; padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border-radius: var(--radius); background: #1f2f33; color: #fff; font-size: 15px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .25);
+}
+.update-banner .btn { min-height: 44px; flex: none; }
+@media (prefers-color-scheme: dark) { .update-banner { background: #e4eeef; color: #0b1416; } }
+
 /* ---------- Toast ---------- */
 .toast-host {
   position: fixed; z-index: 100; left: 0; right: 0;

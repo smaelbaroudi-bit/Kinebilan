@@ -4,7 +4,7 @@ import { getSettings, saveSettings, clearAll, importAll } from '../../db.js';
 import { exportBackup, pickBackupFile, openBackupFile, unlockBackup, backupStatus, MIN_PASSWORD_LENGTH } from '../../backup.js';
 import { passwordStrength } from '../../crypto.js';
 import { topbar, toast, confirmDialog, field, readFileAsDataURL, openSheet } from './common.js';
-import { writeDraft, clearDraft, takeNewerDraft } from './common.js';
+import { writeDraft, clearDraft, takeNewerDraft, addFlushHook } from './common.js';
 
 const MAX_LOGO = 400;
 const MAX_LOGO_FILE = 15 * 1024 * 1024;
@@ -209,7 +209,13 @@ export async function renderSettings(container) {
     persistLater.flush();
   };
   const onVisibility = () => { if (document.visibilityState === 'hidden') onHide(); };
-  const onRoute = () => { persistLater.flush(); window.removeEventListener('hashchange', onRoute); };
+  const removeFlushHook = addFlushHook(() => {
+    if (!document.body.contains(status)) return removeFlushHook();
+    if (unsaved || pending) writeDraft(DRAFT, { ...settings });
+    persistLater.flush();
+    return chain;
+  });
+  const onRoute = () => { persistLater.flush(); removeFlushHook(); window.removeEventListener('hashchange', onRoute); };
   window.addEventListener('hashchange', onRoute);
   document.addEventListener('visibilitychange', onVisibility);
   window.addEventListener('pagehide', onHide);

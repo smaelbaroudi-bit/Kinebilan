@@ -1,6 +1,8 @@
 // KinéBilan service worker — cache-first precache + stale-while-revalidate for other same-origin GETs.
-// Bump CACHE_VERSION on each release to refresh clients.
-const CACHE_VERSION = 'v3';
+// CACHE_VERSION = hash of the precached files, written by `node tools/gen-precache.mjs` (run before each release).
+// Update flow (OPT-2): a new worker installs then WAITS; the page shows « Nouvelle version disponible — Recharger »
+// and sends 'SKIP_WAITING' when the user accepts, so one page never mixes modules of two versions.
+const CACHE_VERSION = 'e8ad50f5';
 const CACHE_NAME = `kinebilan-${CACHE_VERSION}`;
 
 const PRECACHE = [
@@ -21,6 +23,7 @@ const PRECACHE = [
   './js/backup.js',
   './js/crypto.js',
   './js/db.js',
+  './js/exercises/format.js',
   './js/exercises/library/membre_inferieur.js',
   './js/exercises/library/membre_superieur.js',
   './js/exercises/library/rachis.js',
@@ -32,6 +35,7 @@ const PRECACHE = [
   './js/pdf/format.js',
   './js/pdf/generate.js',
   './js/pdf/images.js',
+  './js/pdf/loader.js',
   './js/pdf/programme-build.js',
   './js/pdf/programme-pdf.js',
   './js/pdf/synthese.js',
@@ -72,11 +76,16 @@ const PRECACHE = [
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
+    // Caches named 'kinebilan-v1'..'kinebilan-v3' come from versions whose page cannot show the update banner:
+    // for that single transition the new worker activates at once (previous behaviour).
+    const legacy = (await caches.keys()).some(k => /^kinebilan-v\d+$/.test(k));
     const cache = await caches.open(CACHE_NAME);
-    // Individual adds: a missing file must not abort the install
+    // 'no-cache' = conditional request: files the page has just downloaded come back as 304 from the HTTP cache
+    // (no second download on the first visit, OPT-4) while a stale HTTP copy is never stored as the new version.
+    // Individual adds: a missing file must not abort the install.
     await Promise.all(PRECACHE.map(url =>
-      cache.add(new Request(url, { cache: 'reload' })).catch(err => console.warn('[sw] précache ignoré :', url, err))));
-    await self.skipWaiting();
+      cache.add(new Request(url, { cache: 'no-cache' })).catch(err => console.warn('[sw] précache ignoré :', url, err))));
+    if (legacy) await self.skipWaiting();
   })());
 });
 
@@ -125,5 +134,5 @@ self.addEventListener('fetch', event => {
 });
 
 self.addEventListener('message', event => {
-  if (event.data === 'skipWaiting') self.skipWaiting();
+  if (event.data === 'SKIP_WAITING' || event.data === 'skipWaiting') self.skipWaiting();
 });

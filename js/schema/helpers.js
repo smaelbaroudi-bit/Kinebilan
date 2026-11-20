@@ -47,7 +47,7 @@ export const ASHWORTH_OPTIONS = opts([
 ]);
 
 /**
- * Same rule as the form (js/ui/form-renderer.js isVisible): a field hidden by `showIf` is ignored
+ * Single showIf rule (also used by the form, js/ui/form-renderer.js): a field hidden by `showIf` is ignored
  * everywhere (PDF, synthèse, indicateurs d'évolution), even if a stale value is still stored.
  */
 export function isFieldVisible(field, sectionValues = {}) {

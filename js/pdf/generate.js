@@ -1,6 +1,7 @@
-// PDF generation (pdfmake 0.2, global window.pdfMake) + sharing helpers.
+// PDF generation (pdfmake 0.2, global window.pdfMake loaded on demand by loader.js) + sharing helpers.
 import { buildDocDefinition, fitSynthesisLevel, stripGraphics } from './build.js';
 import { renderPdf, sanitizeSettingsImages } from './images.js';
+import { loadPdfMake } from './loader.js';
 
 export { buildDocDefinition };
 
@@ -29,7 +30,7 @@ async function countPages(doc) {
  * La fiche de synthèse est ajustée pour tenir sur une page (textes longs tronqués, « voir bilan détaillé »).
  */
 export async function generateBilanPdf({ bilan, patient, previousBilans = [], settings = {}, mode = 'complet' }) {
-  if (!window.pdfMake || !window.pdfMake.createPdf) throw new Error('pdfmake non chargé');
+  await loadPdfMake();
   const deps = await loadDeps();
   // Undecodable logo / signature (corrupt PNG, JPEG…) are dropped before pdfmake sees them.
   settings = await sanitizeSettingsImages(settings);

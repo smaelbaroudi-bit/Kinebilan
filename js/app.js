@@ -5,7 +5,7 @@ import { renderPatient } from './ui/screens/patient.js';
 import { renderSettings } from './ui/screens/settings.js';
 import { chooseBilanPdf } from './ui/screens/pdf.js';
 import { openProgrammePdf } from './ui/screens/programme-pdf-action.js';
-import { toast } from './ui/screens/common.js';
+import { toast, flushPendingSaves } from './ui/screens/common.js';
 import { getBilan } from './db.js';
 
 const root = document.getElementById('app');
@@ -100,16 +100,50 @@ if (navigator.storage?.persist) {
   navigator.storage.persisted?.().then(p => { if (!p) navigator.storage.persist().catch(() => {}); }).catch(() => {});
 }
 
+// ---------- service worker + update banner (OPT-2) ----------
+// A new version installs in the background and waits; the user chooses when to reload, after the pending
+// saves are flushed. One reload only, and only when the user asked for it (first install also fires controllerchange).
+let updateRequested = false;
+
+function showUpdateBanner(worker) {
+  if (document.querySelector('.update-banner')) return;
+  const btn = h('button', { type: 'button', class: 'btn btn-sm btn-primary' }, 'Recharger');
+  const banner = h('div', { class: 'update-banner', role: 'status' },
+    h('span', {}, 'Nouvelle version disponible'), btn);
+  btn.addEventListener('click', async () => {
+    btn.disabled = true;
+    btn.textContent = 'Mise à jour…';
+    updateRequested = true;
+    await flushPendingSaves();
+    worker.postMessage('SKIP_WAITING');
+    // The worker may already be active (another tab accepted): reload anyway after a short delay.
+    setTimeout(() => { if (updateRequested) location.reload(); }, 4000);
+  });
+  document.body.appendChild(banner);
+}
+
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!updateRequested || reloading) return;
+    reloading = true;
+    location.reload();
+  });
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').then(reg => {
-      reg?.addEventListener('updatefound', () => {
-        const nw = reg.installing;
-        nw?.addEventListener('statechange', () => {
-          if (nw.state === 'installed' && navigator.serviceWorker.controller) {
-            toast("Mise à jour disponible : relancez l'application.", 'info', { duration: 6000 });
-          }
-        });
+      if (!reg) return;
+      const watch = w => w?.addEventListener('statechange', () => {
+        if (w.state === 'installed' && navigator.serviceWorker.controller) showUpdateBanner(w);
+      });
+      if (reg.waiting && navigator.serviceWorker.controller) showUpdateBanner(reg.waiting);
+      watch(reg.installing);
+      reg.addEventListener('updatefound', () => watch(reg.installing));
+      // Installed app resumed from the background (iOS): no navigation, so look for an update explicitly.
+      let lastCheck = Date.now();
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState !== 'visible' || Date.now() - lastCheck < 30 * 60000) return;
+        lastCheck = Date.now();
+        reg.update().catch(() => {});
       });
     }).catch(err => console.warn('Service worker non enregistré', err));
   });

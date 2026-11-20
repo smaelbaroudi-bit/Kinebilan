@@ -1,6 +1,7 @@
 // Patient exercise programme PDF (pdfmake 0.2, global window.pdfMake).
 import { stripGraphics } from './build.js';
 import { renderPdf, sanitizeSettingsImages } from './images.js';
+import { loadPdfMake } from './loader.js';
 import { buildProgrammeDoc, programmeFilename, formatDosage } from './programme-build.js';
 
 export { buildProgrammeDoc, programmeFilename, formatDosage };
@@ -25,7 +26,7 @@ const toBlob = (doc) => renderPdf(doc, 'getBlob');
 
 /** -> Promise<Blob> (application/pdf) */
 export async function generateProgrammePdf({ bilan, patient, settings = {} }) {
-  if (!window.pdfMake || !window.pdfMake.createPdf) throw new Error('pdfmake non chargé');
+  await loadPdfMake();
   const deps = await loadDeps();
   settings = await sanitizeSettingsImages(settings);
   const doc = buildProgrammeDoc({ bilan, patient, settings }, deps);

@@ -1,6 +1,6 @@
 // Patients list screen (#/)
 import { h, ageFromBirthdate, formatDateFR } from '../../utils.js';
-import { getPatients, getAllBilans } from '../../db.js';
+import { getPatients, getLastBilanDates } from '../../db.js';
 import { backupStatus } from '../../backup.js';
 import { topbar, toast } from './common.js';
 import { openBackupExport } from './settings.js';
@@ -10,12 +10,8 @@ const norm = s => (s || '').toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'a
   .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 export async function renderPatients(container) {
-  const [patients, bilans, backup] = await Promise.all([getPatients(), getAllBilans(), backupStatus()]);
-  const lastBilan = new Map();
-  for (const b of bilans) {
-    const cur = lastBilan.get(b.patientId);
-    if (!cur || (b.date || '') >= (cur.date || '')) lastBilan.set(b.patientId, b);
-  }
+  // OPT-7: only the date of each patient's last bilan (summary record), not every full bilan.
+  const [patients, lastBilanDate, backup] = await Promise.all([getPatients(), getLastBilanDates(), backupStatus()]);
 
   const listEl = h('ul', { class: 'list' });
   const countEl = h('div', { class: 'list-count muted' });
@@ -33,7 +29,7 @@ export async function renderPatients(container) {
     countEl.textContent = q ? `${filtered.length} résultat${filtered.length > 1 ? 's' : ''}` : '';
     listEl.replaceChildren(...filtered.map(p => {
       const age = ageFromBirthdate(p.dateNaissance);
-      const lb = lastBilan.get(p.id);
+      const lb = lastBilanDate.has(p.id) ? { date: lastBilanDate.get(p.id) } : null;
       const initials = ((p.prenom || '')[0] || '') + ((p.nom || '')[0] || '');
       return h('li', {},
         h('a', { class: 'list-item', href: `#/patient/${encodeURIComponent(p.id)}` },

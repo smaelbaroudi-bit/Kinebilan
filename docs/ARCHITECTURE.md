@@ -10,7 +10,9 @@ Toute l'interface et le PDF sont **en français**.
 - HTML + CSS + JavaScript **ES modules natifs, sans étape de build** (servable tel quel par n'importe quel
   serveur statique, ex. GitHub Pages). Pas de framework.
 - Librairie PDF : **pdfmake 0.2.x** copiée dans `vendor/pdfmake/` (`pdfmake.min.js` + `vfs_fonts.js`),
-  chargée par `<script>` classique → global `window.pdfMake`. Aucun CDN (fonctionnement hors ligne).
+  chargée **à la demande** par `loadPdfMake()` (`js/pdf/loader.js`, `<script>` classique injecté, promesse mémorisée)
+  → global `window.pdfMake`, à la première génération de PDF. Aucun CDN ; les deux fichiers restent précachés
+  (fonctionnement hors ligne).
 - Stockage : IndexedDB (sans librairie).
 - Service worker pour le hors-ligne + `manifest.webmanifest` pour l'installation.
 - Cible : Safari iOS 16+, Chrome Android récents. Zones tactiles ≥ 44 px, police ≥ 16 px dans les champs
@@ -31,8 +33,8 @@ Toute l'interface et le PDF sont **en français**.
 | `js/utils.js` | Partagé (fourni ci-dessous, ne pas modifier la signature) |
 
 Chaque agent **ne crée/modifie que ses fichiers**. `index.html` charge : `css/app.css`, `css/form.css`,
-`css/widgets.css`, `vendor/pdfmake/pdfmake.min.js`, `vendor/pdfmake/vfs_fonts.js`, puis
-`<script type="module" src="js/app.js">`.
+`css/widgets.css`, `css/programme.css`, puis `<script type="module" src="js/app.js">` (pdfmake n'est plus chargé au
+démarrage : il retardait l'affichage de la liste de 17 s en 3G lente).
 
 ## Modèle de données (IndexedDB `kinebilan`, version 1)
 
@@ -78,6 +80,9 @@ export async function getBilans(patientId)     // -> Bilan[] trié par date croi
 export async function getBilan(id)
 export async function saveBilan(bilan)         // -> Bilan
 export async function deleteBilan(id)
+export async function getLastBilanDates()      // -> Map(patientId -> date du dernier bilan), lue dans un résumé
+                                               //    (enregistrement interne 'bilanIndex' du store settings, tenu à jour
+                                               //    dans la même transaction que chaque écriture de bilan, non exporté)
 export async function getSettings()            // -> Settings (objet vide par défaut avec key 'cabinet')
 export async function saveSettings(settings)
 export async function exportAll()              // -> { app:'kinebilan', version:1, exportedAt, patients, bilans, settings }
@@ -195,6 +200,20 @@ export function pdfFilename(bilan, patient, mode = 'complet') // 'Bilan_initial_
 Hash routing : `#/` (patients), `#/patient/:id`, `#/bilan/:id` (→ renderBilanEditor), `#/reglages`.
 Nouveau bilan depuis la fiche patient : choisir le type ; un bilan intermédiaire/final **pré-coche les modules**
 du bilan précédent. `onPdf` → charge les données, appelle `generateBilanPdf` puis `sharePdf`.
+
+## Publication / mise à jour
+
+1. Avant chaque publication : `node tools/gen-precache.mjs` (liste PRECACHE + `CACHE_VERSION` = 8 premiers caractères
+   du SHA-256 des fichiers précachés ; plus de numéro à incrémenter), puis `node tests/run.mjs` (vérifie aussi que
+   `sw.js` est à jour).
+2. Le nouveau service worker précache la version en arrière-plan (requêtes conditionnelles `no-cache` : un fichier
+   déjà reçu par la page revient en 304, sans second téléchargement) puis **attend**.
+3. L'application affiche « Nouvelle version disponible — Recharger ». Au clic : les sauvegardes en cours sont vidées
+   (`flushPendingSaves()`, brouillons de secours inclus), `postMessage('SKIP_WAITING')`, puis un seul rechargement
+   sur `controllerchange`. Tant que l'utilisateur n'a pas accepté, toute la page reste dans l'ancienne version.
+4. Application installée reprise en arrière-plan (iOS) : `registration.update()` au retour au premier plan
+   (au plus toutes les 30 min).
+5. Transition depuis les versions à cache `kinebilan-v1`…`v3` (sans bandeau) : activation immédiate, une seule fois.
 
 ## Conventions
 

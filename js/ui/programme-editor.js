@@ -5,7 +5,8 @@ import { getBilan, getPatient, getBilans, saveBilan } from '../db.js';
 import { MODULES } from '../schema/index.js';
 import { topbar, toast, confirmDialog, openSheet, field } from './screens/common.js';
 import { previousBilansOf } from './screens/pdf.js';
-import { writeDraft, clearDraft, takeNewerDraft } from './screens/common.js';
+import { writeDraft, clearDraft, takeNewerDraft, addFlushHook } from './screens/common.js';
+import { formatDosage } from '../exercises/format.js';
 
 const SAVE_DELAY = 600;
 const LEVELS = { 1: 'Débutant', 2: 'Intermédiaire', 3: 'Avancé' };
@@ -90,18 +91,7 @@ function serialize(prog) {
   };
 }
 
-export function formatDosage(d = {}) {
-  const parts = [];
-  if (d.sets && d.reps) parts.push(`${d.sets} × ${d.reps}`);
-  else if (d.sets) parts.push(`${d.sets} série${d.sets > 1 ? 's' : ''}`);
-  else if (d.reps) parts.push(`${d.reps} répétitions`);
-  if (d.holdSec) parts.push(`tenir ${d.holdSec} s`);
-  if (d.durationMin) parts.push(`${d.durationMin} min`);
-  if (d.perDay) parts.push(`${d.perDay}×/jour`);
-  if (d.perWeek) parts.push(`${d.perWeek}×/semaine`);
-  if (d.side) parts.push(d.side === 'bilateral' ? 'des deux côtés' : d.side === 'G' ? 'côté gauche' : 'côté droit');
-  return parts.join(' · ');
-}
+export { formatDosage };
 
 export async function renderProgrammeEditor(container, { bilanId, onExit, onPdf } = {}) {
   container.replaceChildren(h('div', { class: 'be-loading' }, 'Chargement du programme…'));
@@ -195,9 +185,11 @@ export async function renderProgrammeEditor(container, { bilanId, onExit, onPdf 
   document.addEventListener('visibilitychange', onVisibility);
   window.addEventListener('pagehide', onLeave);
   window.addEventListener('hashchange', onLeave);
+  const removeFlushHook = addFlushHook(async () => { saveDraftNow(); await flush(); });
   function cleanup() {
     if (!alive) return;
     alive = false;
+    removeFlushHook();
     document.removeEventListener('visibilitychange', onVisibility);
     window.removeEventListener('pagehide', onLeave);
     window.removeEventListener('hashchange', onLeave);

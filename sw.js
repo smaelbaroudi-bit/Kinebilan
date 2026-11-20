@@ -1,6 +1,6 @@
 // KinéBilan service worker — cache-first precache + stale-while-revalidate for other same-origin GETs.
 // Bump CACHE_VERSION on each release to refresh clients.
-const CACHE_VERSION = 'v2';
+const CACHE_VERSION = 'v3';
 const CACHE_NAME = `kinebilan-${CACHE_VERSION}`;
 
 const PRECACHE = [
@@ -33,6 +33,7 @@ const PRECACHE = [
   './js/pdf/generate.js',
   './js/pdf/programme-build.js',
   './js/pdf/programme-pdf.js',
+  './js/pdf/synthese.js',
   './js/schema/common.js',
   './js/schema/helpers.js',
   './js/schema/index.js',

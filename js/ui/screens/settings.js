@@ -355,7 +355,9 @@ export async function renderSettings(container) {
           'Elle sert aussi à transférer vos données vers un autre téléphone : export ici, puis « Restaurer » sur l’autre appareil.'),
         h('div', { class: 'row-actions' },
           h('button', { type: 'button', class: 'btn btn-primary', onclick: doExport }, 'Exporter une sauvegarde'),
-          h('button', { type: 'button', class: 'btn', onclick: doImport }, 'Restaurer un fichier'))),
+          h('button', { type: 'button', class: 'btn', onclick: doImport }, 'Restaurer un fichier')),
+        h('p', { class: 'muted small' }, 'L’import ajoute les données du fichier à celles de l’appareil : ' +
+          'un patient supprimé depuis cette sauvegarde réapparaîtra.')),
 
       h('section', { class: 'card card-note' },
         h('h2', { class: 'card-title' }, 'Confidentialité'),

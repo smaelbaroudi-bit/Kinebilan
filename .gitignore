@@ -1,1 +1,3 @@
 .claude/worktrees/
+tests/e2e/snapshot-*/
+tests/e2e/out/

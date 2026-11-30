@@ -3,7 +3,7 @@ const L = require('./lib');
 const { check } = L;
 const fs = require('fs');
 const path = require('path');
-const ROOT = path.resolve(process.env.KB_ROOT || '/home/user/Application-exercices-');
+const ROOT = path.resolve(process.env.KB_ROOT || path.join(__dirname, '..', '..'));
 
 const files = [];
 const walk = d => { for (const e of fs.readdirSync(path.join(ROOT, d), { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (/\.(js|html)$/.test(e.name)) files.push(p); } };

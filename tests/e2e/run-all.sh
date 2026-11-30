@@ -3,7 +3,7 @@
 # Usage : ./run-all.sh [/chemin/depot]   — résultats dans out/
 set -u
 QA=$(cd "$(dirname "$0")" && pwd)
-REPO=${1:-/home/user/Application-exercices-}
+REPO=${1:-$(cd "$(dirname "$0")/../.." && pwd)}
 REV=$(git -C "$REPO" rev-parse --short HEAD)
 SNAP="$QA/snapshot-$REV"
 [ -d "$SNAP" ] || { mkdir -p "$SNAP" && git -C "$REPO" archive HEAD | tar -x -C "$SNAP"; }

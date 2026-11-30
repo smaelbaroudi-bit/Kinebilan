@@ -58,9 +58,9 @@ https://<utilisateur>.github.io/<dépôt>/
 ```
 
 - `<utilisateur>` : votre nom de compte GitHub (en minuscules) ;
-- `<dépôt>` : le nom du dépôt, par exemple `Application-exercices-`.
+- `<dépôt>` : le nom du dépôt, par exemple `kinebilan`.
 
-Exemple : `https://jdupont.github.io/Application-exercices-/` — **n'oubliez pas le `/` final**.
+Exemple : `https://jdupont.github.io/kinebilan/` — **n'oubliez pas le `/` final**.
 
 Ouvrez cette adresse sur chaque téléphone et installez l'application (voir `GUIDE_UTILISATEUR.md`, § 1),
 puis faites la recette avec `CHECKLIST_TELEPHONE.md`.
@@ -100,13 +100,13 @@ L'application est conçue pour fonctionner dans un **sous-dossier** comme `/<dé
 - service worker enregistré par `./sw.js` (portée = le dossier de l'application), précache en chemins `./…` ;
 - imports JavaScript et chargement de pdfmake en chemins relatifs ; aucun chemin commençant par `/`.
 
-Test réalisé le 23/11/2026 : copie du dépôt servie sous `http://127.0.0.1:8765/Application-exercices-/`,
+Test réalisé le 23/11/2026 : copie du dépôt servie sous `http://127.0.0.1:8765/kinebilan/`,
 Chromium en émulation Pixel 5 (Playwright). Résultats :
 
 | Vérification | Résultat |
 |---|---|
 | Chargement de la liste des patients | OK |
-| Service worker enregistré, portée `/Application-exercices-/` | OK |
+| Service worker enregistré, portée `/kinebilan/` | OK |
 | Manifest : `start_url` et `scope` résolus dans le sous-dossier | OK |
 | Navigation patient → bilan → programme (`#/bilan/…`, `#/programme/…`) | OK |
 | PDF « Bilan complet » généré (fichier PDF valide) | OK |

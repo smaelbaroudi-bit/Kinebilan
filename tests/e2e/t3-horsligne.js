@@ -4,7 +4,7 @@ const { check, shot, waitView } = L;
 const fs = require('fs');
 const path = require('path');
 
-const ROOT = path.resolve(process.env.KB_ROOT || '/home/user/Application-exercices-');
+const ROOT = path.resolve(process.env.KB_ROOT || path.join(__dirname, '..', '..'));
 const swSrc = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
 const PRECACHE = [...swSrc.match(/const PRECACHE = \[([\s\S]*?)\];/)[1].matchAll(/'([^']+)'/g)].map(m => m[1].replace(/^\.\//, ''));
 const seed = JSON.parse(fs.readFileSync(path.join(L.OUT, 'state-after-parcours.json'), 'utf8'));

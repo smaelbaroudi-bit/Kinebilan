@@ -115,7 +115,7 @@ select.f-input-compact { padding-right: 18px; background-position: right 10px ce
 .f-test-side { display: flex; align-items: center; gap: var(--space-2, 8px); flex: 1 1 140px; }
 .f-side-label { font-weight: 700; color: var(--color-muted, #6b7280); width: 1.2em; }
 .f-test-chips { flex: 1; }
-.f-test-chips .f-chip { min-width: 0; min-height: var(--tap, 44px); padding: 0 6px; }
+.f-test-chips .f-chip { min-width: var(--tap, 44px); min-height: var(--tap, 44px); padding: 0 6px; } /* QA-104 */
 
 /* ---------- questionnaire ---------- */
 .f-q { border: 1px solid var(--color-border, #e5e7eb); border-radius: var(--radius, 12px); overflow: hidden; background: var(--color-surface, #fff); }

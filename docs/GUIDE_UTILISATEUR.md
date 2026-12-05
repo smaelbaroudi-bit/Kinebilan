@@ -164,6 +164,23 @@ Autres actions sur un bilan : sur la fiche patient, touchez **⋯** à droite du
 > Pour l'envoyer à un médecin, privilégiez une **messagerie sécurisée de santé (MSSanté)**
 > plutôt qu'un e-mail classique, WhatsApp ou SMS.
 
+### Fiche papier (bilan à remplir à la main)
+
+Une fiche de bilan **généraliste d'une seule page A4**, à imprimer et remplir au stylo (cases à cocher,
+échelles EVA à entourer, silhouettes face / dos à hachurer, lignes libres). Elle est lisible en noir et blanc.
+Rubriques : identité, motif et zone, douleur, antécédents, drapeaux rouges, examen clinique (amplitudes,
+force, tests D / G), limitations fonctionnelles, diagnostic et objectifs, plan de traitement, signature.
+
+- **Fiche vierge** : sur la liste des patients, touchez **Fiche papier vierge** (en bas de la liste).
+  L'en-tête du cabinet est imprimé si les réglages du cabinet sont renseignés.
+- **Fiche pré-remplie** : sur la fiche d'un patient, touchez **Fiche papier pré-remplie** :
+  nom, prénom, date de naissance (âge), sexe, téléphone, profession et prescripteur sont déjà imprimés.
+
+Le PDF s'ouvre dans le menu de partage, comme les autres PDF (impression, Fichiers…). Les valeurs très
+longues sont tronquées (« … ») pour que la fiche tienne toujours sur une page. Une fiche remplie contient des
+données de santé : rangez-la comme le reste du dossier patient. Exemples (fictifs) :
+`docs/exemple-fiche-papier-vierge.pdf`, `docs/exemple-fiche-papier-preremplie.pdf`.
+
 ---
 
 ## 7. Programme d'exercices

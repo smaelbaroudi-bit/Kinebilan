@@ -2,7 +2,7 @@
 // CACHE_VERSION = hash of the precached files, written by `node tools/gen-precache.mjs` (run before each release).
 // Update flow (OPT-2): a new worker installs then WAITS; the page shows « Nouvelle version disponible — Recharger »
 // and sends 'SKIP_WAITING' when the user accepts, so one page never mixes modules of two versions.
-const CACHE_VERSION = '924ced21';
+const CACHE_VERSION = '0525fb95';
 const CACHE_NAME = `kinebilan-${CACHE_VERSION}`;
 
 const PRECACHE = [
@@ -39,6 +39,7 @@ const PRECACHE = [
   './js/pdf/programme-build.js',
   './js/pdf/programme-pdf.js',
   './js/pdf/synthese.js',
+  './js/schema/adaptive.js',
   './js/schema/common.js',
   './js/schema/helpers.js',
   './js/schema/index.js',
@@ -53,8 +54,14 @@ const PRECACHE = [
   './js/schema/modules/neuro.js',
   './js/schema/modules/perineologie.js',
   './js/schema/modules/rachis_cervical.js',
+  './js/schema/modules/rachis_dorsal.js',
   './js/schema/modules/rachis_lombaire.js',
   './js/schema/modules/respiratoire.js',
+  './js/schema/profiles/autres.js',
+  './js/schema/profiles/index.js',
+  './js/schema/profiles/membre-inf.js',
+  './js/schema/profiles/membre-sup.js',
+  './js/schema/profiles/rachis.js',
   './js/schema/scales.js',
   './js/ui/bilan-editor.js',
   './js/ui/body-paths.js',

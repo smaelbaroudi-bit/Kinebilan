@@ -22,6 +22,7 @@ async function type(loc, text) { await loc.scrollIntoViewIfNeeded(); await loc.c
 async function pick(loc, value) { await loc.scrollIntoViewIfNeeded(); await loc.selectOption(value); count('touchers'); count('touchers'); }
 
 const block = (page, sid) => page.locator(`.ba-block[data-section-id="${sid}"]`);
+const blockId = (page, bid) => page.locator(`.ba-block[data-block-id="${bid}"]`);
 const fieldOf = (page, sid, fid) => block(page, sid).locator(`[data-field-id="${fid}"]`);
 const chipOf = (page, sid, fid, label) => fieldOf(page, sid, fid).locator('button.f-chip').filter({ hasText: exact(label) }).first();
 const getBilan = (page, id) => idb(page, 'bilans', id);
@@ -84,22 +85,25 @@ async function stepAudit(page, label) {
     let b = await getBilan(page, bilanId);
     check('G1.6', 'Orientation enregistrée et module Épaule activé', b.orientation?.articulation === 'epaule' && b.orientation?.profil === 'epaule_tendinopathie' && b.orientation?.cote === 'd' && JSON.stringify(b.modules) === '["epaule"]', JSON.stringify({ o: b.orientation, m: b.modules }));
     check('G1.7', 'Pré-remplissage : prescripteur et profession depuis la fiche patient', b.data?.prescription?.prescripteur === 'Dr Lemoine' && b.data?.anamnese?.profession === 'Peintre en bâtiment', JSON.stringify([b.data?.prescription, b.data?.anamnese]));
-    await type(fieldOf(page, 'prescription', 'motif').locator('textarea'), 'Douleur épaule droite depuis 3 mois');
+    check('G1.6b', 'Bloc « Prescription » : motifs en puces, pas de texte libre par défaut', await fieldOf(page, 'prescription', 'motifs').count() === 1 && await fieldOf(page, 'prescription', 'motif').count() === 0);
+    await tap(chipOf(page, 'prescription', 'motifs', 'Douleur'));
     await type(fieldOf(page, 'prescription', 'diagnostic_medical').locator('textarea'), 'Tendinopathie du supra-épineux D');
     await type(fieldOf(page, 'prescription', 'nb_seances').locator('input'), '12');
     // focus kept while typing (no re-render of the plan after a value change)
-    await fieldOf(page, 'prescription', 'motif').locator('textarea').click();
-    await page.keyboard.type(' ; aggravée la nuit', { delay: 10 });
+    await fieldOf(page, 'prescription', 'diagnostic_medical').locator('textarea').click();
+    await page.keyboard.type(' (échographie)', { delay: 10 });
     await page.waitForTimeout(900);
     const focusOk = await page.evaluate(() => document.activeElement?.closest('[data-field-id]')?.dataset.fieldId);
-    check('G1.8', 'Saisie : le focus reste dans le champ (pas de reconstruction du plan)', focusOk === 'motif', focusOk);
-    const sc = page.locator('.ba-sc[data-shortcut="aucun-drapeau"]');
-    check('G1.9', 'Raccourci « Aucun drapeau rouge » visible', await sc.isVisible());
-    check('G1.10', 'Liste des drapeaux rouges repliée tant qu’aucun n’est signalé', await fieldOf(page, 'drapeaux', 'rouges').count() === 0);
-    await tap(sc);
-    await page.waitForTimeout(800);
-    b = await getBilan(page, bilanId);
-    check('G1.11', '« Aucun drapeau rouge » : option exclusive cochée', JSON.stringify(b.data?.drapeaux?.rouges) === '["aucun"]', JSON.stringify(b.data?.drapeaux));
+    check('G1.8', 'Saisie : le focus reste dans le champ (pas de reconstruction du plan)', focusOk === 'diagnostic_medical', focusOk);
+    await tap(chipOf(page, 'anamnese', 'mode_debut', 'Progressif / insidieux'));
+    await tap(fieldOf(page, 'anamnese', 'anciennete').locator('button.f-chip').filter({ hasText: /^Plus de 3 mois/ }));
+    const nEss = await page.evaluate(async (id) => {
+      const A = await import('./js/schema/adaptive.js');
+      const b = await (await import('./js/db.js')).getBilan(id);
+      const vide = { ...b, data: {} };
+      return { vide: A.countEssential(A.buildStepPlan(vide, {}), vide), actuel: A.countEssential(A.buildStepPlan(b, {}), b) };
+    }, bilanId);
+    check('G1.9', `Éléments essentiels (countEssential) : ${nEss.vide.total} sur un bilan vide, ${nEss.actuel.total} affichés ici (champs pré-remplis visibles)`, nEss.vide.total === 43, JSON.stringify(nEss));
     await page.evaluate(() => window.scrollTo(0, 0));
     await capture(page, '03-etape1-remplie');
     await stepAudit(page, 'etape1');
@@ -110,14 +114,31 @@ async function stepAudit(page, label) {
     phase = '2. Interrogatoire';
     check('G2.1', 'Étape 2 : Interrogatoire', /Interrogatoire/.test(await page.locator('.ba-step-title').textContent()));
     check('G2.2', 'Fil d’Ariane visible à l’étape 2', await page.locator('.ba-crumbs').isVisible());
-    await type(fieldOf(page, 'anamnese', 'histoire').locator('textarea'), 'Apparition progressive après des travaux en hauteur.');
-    await tap(chipOf(page, 'anamnese', 'mode_debut', 'Progressif / insidieux'));
+    const sc = blockId(page, 'drapeaux_rouges').locator('.ba-sc[data-shortcut="aucun-drapeau"]');
+    check('G2.3', 'Raccourci « Aucun drapeau rouge » visible (bloc Drapeaux rouges, étape 2)', await sc.isVisible());
+    check('G2.4', 'Liste des drapeaux rouges repliée tant qu’aucun n’est signalé', await fieldOf(page, 'drapeaux', 'rouges').count() === 0);
+    await tap(sc);
+    await page.waitForTimeout(800);
+    b = await getBilan(page, bilanId);
+    check('G2.5', '« Aucun drapeau rouge » : option exclusive cochée', JSON.stringify(b.data?.drapeaux?.rouges) === '["aucun"]', JSON.stringify(b.data?.drapeaux));
     await tap(fieldOf(page, 'douleur', 'eva_actuelle').locator('button.f-eva-btn', { hasText: exact('5') }));
     await tap(fieldOf(page, 'douleur', 'eva_max').locator('button.f-eva-btn', { hasText: exact('7') }));
     await tap(fieldOf(page, 'douleur', 'type').locator('button.f-chip').filter({ hasText: /^Mécanique/ }));
     await tap(chipOf(page, 'douleur', 'horaire', 'Nocturne'));
-    await type(fieldOf(page, 'fonctionnel', 'limitations').locator('textarea'), 'Difficultés pour se coiffer et travailler bras levés');
-    await tap(chipOf(page, 'fonctionnel', 'autonomie', 'Autonome'));
+    await tap(chipOf(page, 'anamnese', 'antecedents', 'Aucun antécédent notable'));
+    await tap(chipOf(page, 'epaule_interrogatoire', 'nuit', 'Réveils nocturnes fréquents'));
+    await tap(chipOf(page, 'epaule_interrogatoire', 'bras_leves', 'Oui'));
+    await tap(chipOf(page, 'epaule_interrogatoire', 'infiltrations', 'Aucune'));
+    for (const a of [/^Se coiffer/, /^Attraper en hauteur/, /^Mettre la main dans le dos/]) {
+      await tap(fieldOf(page, 'fonctionnel', 'activites_limitees').locator('button.f-chip').filter({ hasText: a }));
+    }
+    await tap(chipOf(page, 'anamnese', 'lateralite', 'Droitier'));
+    await tap(chipOf(page, 'drapeaux', 'jaunes', 'Aucun drapeau jaune retrouvé'));
+    await page.waitForTimeout(800);
+    b = await getBilan(page, bilanId);
+    check('G2.6', 'Interrogatoire enregistré (activités limitées, questions épaule, antécédents « aucun »)',
+      (b.data?.fonctionnel?.activites_limitees || []).length === 3 && b.data?.epaule_interrogatoire?.nuit === 'reveils' && JSON.stringify(b.data?.anamnese?.antecedents) === '["aucun"]',
+      JSON.stringify([b.data?.fonctionnel, b.data?.epaule_interrogatoire, b.data?.anamnese?.antecedents]));
     await page.evaluate(() => window.scrollTo(0, 0));
     await capture(page, '04-etape2');
     await stepAudit(page, 'etape2');
@@ -139,21 +160,23 @@ async function stepAudit(page, label) {
     const flexD = fieldOf(page, 'epaule_amplitudes', 'actives').locator('input[aria-label^="Antépulsion"]');
     await type(flexD, '150');
     await type(fieldOf(page, 'epaule_amplitudes', 'actives').locator('input[aria-label^="Abduction"]'), '140');
+    await pick(fieldOf(page, 'epaule_amplitudes', 'ri_main_dos_d').locator('select'), 'l3');
     await tap(chipOf(page, 'epaule_amplitudes', 'arc_douloureux', 'Oui'));
     await tap(block(page, 'epaule_musculaire').locator('.ba-sc[data-shortcut="mmt-5"]'));
     await page.waitForTimeout(300);
     await pick(fieldOf(page, 'epaule_musculaire', 'testing').locator('select[aria-label^="Supra"]'), '4');
-    const testChip = (fid, test, val) => fieldOf(page, 'epaule_tests', fid).locator('.f-test').filter({ hasText: test }).locator('button.f-chip').filter({ hasText: exact(val) });
+    const testChip = (fid, test, val) => fieldOf(page, 'epaule_tests', fid).locator('.f-test').filter({ has: page.locator('.f-test-label', { hasText: new RegExp('^' + test) }) }).locator('button.f-chip').filter({ hasText: exact(val) });
     await tap(testChip('conflit', 'Neer', '+'));
     await tap(testChip('conflit', 'Hawkins', '+'));
     await tap(testChip('coiffe', 'Jobe', '+'));
     await tap(testChip('coiffe', 'Patte', '−'));
+    await tap(testChip('coiffe', 'Belly press', '−'));
     await page.waitForTimeout(800);
     b = await getBilan(page, bilanId);
     const mmt = b.data?.epaule_musculaire?.testing || {};
     check('G3.3', '« 5/5 partout » puis Supra-épineux 4 : valeurs D', mmt.supra?.d === '4' && mmt.infra?.d === '5' && mmt.subscap?.d === '5' && !mmt.infra?.g, JSON.stringify(mmt));
     check('G3.4', 'Amplitudes corrigées (150°, 140°) conservées', b.data.epaule_amplitudes.actives.flexion.d === 150 && b.data.epaule_amplitudes.actives.abduction.d === 140);
-    check('G3.5', 'Tests : Neer +, Hawkins +, Jobe +, Patte −', JSON.stringify(b.data?.epaule_tests) === JSON.stringify({ conflit: { neer: { d: 'pos' }, hawkins: { d: 'pos' } }, coiffe: { jobe: { d: 'pos' }, patte: { d: 'neg' } } }), JSON.stringify(b.data?.epaule_tests));
+    check('G3.5', 'Tests : Neer +, Hawkins +, Jobe +, Patte −, Belly press −', JSON.stringify(b.data?.epaule_tests) === JSON.stringify({ conflit: { neer: { d: 'pos' }, hawkins: { d: 'pos' } }, coiffe: { jobe: { d: 'pos' }, patte: { d: 'neg' }, belly_press: { d: 'neg' } } }), JSON.stringify(b.data?.epaule_tests));
     // « Plus d'éléments » : full field replaces the essential one (never rendered twice)
     const moreBtn = block(page, 'epaule_amplitudes').locator('.ba-more');
     await moreBtn.click();
@@ -221,7 +244,7 @@ async function stepAudit(page, label) {
     phase = '5. PDF';
     const pdf = await capturePdf(page, async () => { await tap(page.locator('.ba-footer .ba-footer-pdf')); count('touchers'); /* « Bilan complet » (feuille de choix) */ }, 't10-bilan-guide');
     const txt = pdfText(pdf.path);
-    check('G5.1', 'PDF généré depuis la vue guidée (choix complet / synthèse)', fs.statSync(pdf.path).size > 5000 && /Neer/.test(txt) && /Douleur épaule droite/.test(txt), `${pdf.suggested}, ${txt.length} car.`);
+    check('G5.1', 'PDF généré depuis la vue guidée (choix complet / synthèse)', fs.statSync(pdf.path).size > 5000 && /Neer/.test(txt) && /Tendinopathie du supra/.test(txt), `${pdf.suggested}, ${txt.length} car.`);
     phase = 'hors bilan';
 
     // ---------- touches report ----------
@@ -257,6 +280,8 @@ async function stepAudit(page, label) {
     await page.waitForTimeout(400);
     const titles = await page.locator('.ba-block-title').allTextContents();
     check('G7.5', 'Examen genou + éléments épaule déjà saisis toujours visibles', titles.some(t => /Genou/.test(t)) && titles.some(t => /Épaule/.test(t)), titles.join(' | '));
+    const kinds = await page.locator('.ba-block[data-kind]').evaluateAll(els => els.map(e => e.dataset.kind + ':' + e.dataset.blockId));
+    check('G7.5b', 'Blocs hors orientation signalés (« déjà saisi » / « module ajouté »)', kinds.some(k => /^deja-saisi:deja_epaule_amplitudes/.test(k)) && await page.locator('.ba-block[data-kind] .ba-kind').count() === kinds.length, kinds.join(', '));
     await capture(page, '10-genou-examen');
     // back to the shoulder, via the articulation level
     await page.locator('.ba-crumb[data-level="zone"]').first().click();
@@ -289,8 +314,9 @@ async function stepAudit(page, label) {
     const v180g = await page.locator('#be-sec-epaule_amplitudes [data-field-id="actives"] input[aria-label^="Antépulsion"][aria-label$="G"]').inputValue();
     check('G9.2', 'Vue complète : valeurs saisies dans la vue guidée présentes (flexion D 150, G vide)', v150 === '150' && v180g === '', `${v150} / ${v180g}`);
     await L.openSection(page, 'prescription');
-    const motif = await page.locator('#be-sec-prescription [data-field-id="motif"] textarea').inputValue();
-    check('G9.3', 'Vue complète : motif présent', /aggravée la nuit/.test(motif), motif);
+    const motif = await page.locator('#be-sec-prescription [data-field-id="diagnostic_medical"] textarea').inputValue();
+    const motifOn = await page.locator('#be-sec-prescription [data-field-id="motifs"] button.f-chip[aria-pressed="true"]').allTextContents();
+    check('G9.3', 'Vue complète : diagnostic médical et motif « Douleur » présents', /\(échographie\)/.test(motif) && motifOn.map(t => t.trim()).includes('Douleur'), motif + ' / ' + motifOn.join(','));
     await page.locator('.be-viewbar .be-view-btn').click();
     await page.waitForSelector('.ba-root', { timeout: 10000 });
     check('G9.4', '« Vue guidée » : retour à l’éditeur guidé', !/\/complet$/.test(page.url()));
@@ -311,7 +337,7 @@ async function stepAudit(page, label) {
     check('G9.6', '« ✓ Terminer » depuis la vue guidée', b.status === 'termine');
 
     // ---------- red flag banner ----------
-    await page.locator('.ba-step[data-step="orientation"]').click();
+    await page.locator('.ba-step[data-step="interrogatoire"]').click();
     await page.waitForTimeout(300);
     await page.locator('.ba-sc[data-shortcut="aucun-drapeau"]').click(); // uncheck « aucun »
     await page.waitForTimeout(200);
@@ -320,6 +346,7 @@ async function stepAudit(page, label) {
     await chipOf(page, 'drapeaux', 'rouges', 'Antécédent de cancer').click();
     await page.waitForTimeout(400);
     check('G9.7', 'Drapeau rouge coché : bannière d’alerte affichée', await page.locator('.be-alert:not([hidden])').count() === 1);
+    await page.evaluate(() => window.scrollTo(0, 0));
     await capture(page, '11-alerte');
 
     // ---------- intermediate bilan: previous values per block, « suivi » in step 1 ----------
@@ -363,28 +390,35 @@ async function stepAudit(page, label) {
     await open1('__modules');
     await tap(sec('__modules').locator('button.f-chip', { hasText: 'Épaule' }));
     await open1('prescription');
-    await type(f1('prescription', 'motif').locator('textarea'), 'Douleur épaule droite depuis 3 mois');
+    await tap(c1('prescription', 'motifs', 'Douleur'));
     await type(f1('prescription', 'prescripteur').locator('input'), 'Dr Lemoine');
-    await type(f1('prescription', 'diagnostic_medical').locator('textarea'), 'Tendinopathie du supra-épineux D');
+    await type(f1('prescription', 'diagnostic_medical').locator('textarea'), 'Tendinopathie du supra-épineux D (échographie)');
     await type(f1('prescription', 'nb_seances').locator('input'), '12');
     await open1('anamnese');
-    await type(f1('anamnese', 'histoire').locator('textarea'), 'Apparition progressive.');
     await tap(c1('anamnese', 'mode_debut', 'Progressif / insidieux'));
+    await tap(c1('anamnese', 'anciennete', /^Plus de 3 mois/));
+    await tap(c1('anamnese', 'antecedents', 'Aucun antécédent notable'));
     await type(f1('anamnese', 'profession').locator('input'), 'Peintre en bâtiment');
+    await tap(c1('anamnese', 'lateralite', 'Droitier'));
     await open1('drapeaux');
     await tap(c1('drapeaux', 'rouges', 'Aucun drapeau rouge retrouvé'));
+    await tap(c1('drapeaux', 'jaunes', 'Aucun drapeau jaune retrouvé'));
     await open1('douleur');
     await tap(f1('douleur', 'eva_actuelle').locator('button.f-eva-btn', { hasText: exact('5') }));
     await tap(f1('douleur', 'eva_max').locator('button.f-eva-btn', { hasText: exact('7') }));
     await tap(c1('douleur', 'type', /^Mécanique/));
     await tap(c1('douleur', 'horaire', 'Nocturne'));
     await open1('fonctionnel');
-    await type(f1('fonctionnel', 'limitations').locator('textarea'), 'Difficultés pour se coiffer');
-    await tap(c1('fonctionnel', 'autonomie', 'Autonome'));
+    for (const a of [/^Se coiffer/, /^Attraper en hauteur/, /^Mettre la main dans le dos/]) await tap(c1('fonctionnel', 'activites_limitees', a));
+    await open1('epaule_interrogatoire');
+    await tap(c1('epaule_interrogatoire', 'nuit', 'Réveils nocturnes fréquents'));
+    await tap(c1('epaule_interrogatoire', 'bras_leves', 'Oui'));
+    await tap(c1('epaule_interrogatoire', 'infiltrations', 'Aucune'));
     await open1('epaule_amplitudes');
-    for (const [mv, v] of [['Antépulsion', '150'], ['Abduction', '140'], ['Rotation latérale coude', '60'], ['Rotation médiale', '70']]) {
+    for (const [mv, v] of [['Antépulsion', '150'], ['Abduction', '140'], ['Rotation latérale coude', '60']]) {
       await type(f1('epaule_amplitudes', 'actives').locator(`input[aria-label^="${mv}"][aria-label$="D"]`), v);
     }
+    await pick(f1('epaule_amplitudes', 'ri_main_dos_d').locator('select'), 'l3');
     await tap(c1('epaule_amplitudes', 'arc_douloureux', 'Oui'));
     await open1('epaule_musculaire');
     for (const [mu, v] of [['Supra', '4'], ['Infra', '5'], ['Subscap', '5']]) {
@@ -393,7 +427,7 @@ async function stepAudit(page, label) {
     await open1('epaule_tests');
     const t1v = (fid, test, val) => f1('epaule_tests', fid).locator('.f-test').filter({ has: page.locator('.f-test-label', { hasText: new RegExp('^' + test) }) }).locator('.f-test-side').filter({ hasText: /^D/ }).locator('button.f-chip').filter({ hasText: exact(val) });
     await tap(t1v('conflit', 'Neer', '+')); await tap(t1v('conflit', 'Hawkins', '+'));
-    await tap(t1v('coiffe', 'Jobe', '+')); await tap(t1v('coiffe', 'Patte', '−'));
+    await tap(t1v('coiffe', 'Jobe', '+')); await tap(t1v('coiffe', 'Patte', '−')); await tap(t1v('coiffe', 'Belly press', '−'));
     await open1('diagnostic_kine');
     await tap(sec('diagnostic_kine').locator('.be-draft-btn'));
     await page.waitForTimeout(300);

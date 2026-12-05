@@ -95,7 +95,8 @@ async function dbCall(page, fn, ...args) {
     const tAll = Date.now() - tStart;
     await page.waitForTimeout(1200); // laisser l'autosave (600 ms) enregistrer les modules
     const cnt = await page.locator('#be-sec-__modules .be-count').textContent();
-    check('E4.1', '12 modules activables via l’interface', nChips === 12 && /12 actifs/.test(cnt), `${nChips} puces, ${cnt}, ${tAll} ms`);
+    const nMod = await page.evaluate(async () => (await import('./js/schema/index.js')).MODULES.length);
+    check('E4.1', `${nMod} modules activables via l’interface`, nChips === nMod && new RegExp(`${nMod} actifs`).test(cnt), `${nChips} puces, ${cnt}, ${tAll} ms`);
     const nSec = await page.locator('.be-sections .be-section').count();
     check('E4.2', 'Sections affichées pour 12 modules', nSec > 30, `${nSec} sections`);
     await shot(page, '43-12-modules');

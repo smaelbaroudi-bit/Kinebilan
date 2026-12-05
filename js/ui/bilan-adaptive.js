@@ -144,9 +144,13 @@ export async function renderBilanAdaptive(container, { bilanId, onExit, onPdf, o
   }
 
   function breadcrumb() {
-    const crumbs = plan?.breadcrumb || [];
+    const crumbs = (plan?.breadcrumb || []).map(c => (c.level === 'profil' && PROFILES[c.id]?.shortLabel
+      ? { ...c, label: PROFILES[c.id].shortLabel, full: c.label } : c));
     const main = crumbs.filter(c => c.level !== 'cote');
-    const side = crumbs.find(c => c.level === 'cote');
+    // The side is not a breadcrumb level of the resolver: read it from the orientation (bilateral articulation only).
+    const o = orientation();
+    const side = crumbs.find(c => c.level === 'cote')
+      || (ARTICULATIONS[o.articulation]?.bilateral && SIDE_SHORT[o.cote] ? { level: 'cote', id: o.cote, label: SIDE_SHORT[o.cote] } : null);
     const nav = h('nav', { class: 'ba-crumbs', 'aria-label': 'Orientation du bilan' });
     if (!main.length) {
       nav.append(h('button', { type: 'button', class: 'ba-crumb ba-crumb-empty', dataset: { level: 'zone' }, onclick: () => openPicker('zone') },
@@ -156,7 +160,7 @@ export async function renderBilanAdaptive(container, { bilanId, onExit, onPdf, o
     main.forEach((c, i) => {
       if (i) nav.append(h('span', { class: 'ba-crumb-sep', 'aria-hidden': 'true' }, '›'));
       nav.append(h('button', { type: 'button', class: 'ba-crumb', dataset: { level: c.level },
-        'aria-label': `Modifier : ${c.label}`, onclick: () => openPicker(c.level) }, c.label));
+        'aria-label': `Modifier : ${c.full || c.label}`, title: c.full || null, onclick: () => openPicker(c.level) }, c.label));
     });
     if (side) {
       nav.append(h('button', { type: 'button', class: 'ba-crumb ba-crumb-side', dataset: { level: 'cote' },
@@ -179,7 +183,7 @@ export async function renderBilanAdaptive(container, { bilanId, onExit, onPdf, o
       choices = (zone?.articulations || []).filter(id => ARTICULATIONS[id]).map(id => ({ id, label: ARTICULATIONS[id].label }));
     }
     if (level === 'profil') {
-      choices = [...profilesOf(o.articulation).map(id => ({ id, label: PROFILES[id].label })),
+      choices = [...profilesOf(o.articulation).map(id => ({ id, label: PROFILES[id].shortLabel || PROFILES[id].label, title: PROFILES[id].label })),
         { id: 'inconnu', label: 'Je ne sais pas encore', unknown: true }];
     }
     if (level === 'cote') choices = SIDES;
@@ -192,7 +196,7 @@ export async function renderBilanAdaptive(container, { bilanId, onExit, onPdf, o
         choices.map(c => {
           const on = o[level] === c.id;
           return h('button', { type: 'button', class: `ba-choice${on ? ' is-on' : ''}${c.unknown ? ' is-unknown' : ''}`,
-            'aria-pressed': String(on), dataset: { value: c.id }, onclick: () => choose(level, c.id) }, c.label);
+            'aria-pressed': String(on), dataset: { value: c.id }, title: c.title || null, onclick: () => choose(level, c.id) }, c.label);
         })),
       (pickLevel || backLevel) ? h('div', { class: 'ba-pick-foot' },
         backLevel && o[backLevel] ? h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: () => openPicker(backLevel) }, '‹ Niveau précédent') : h('span'),
@@ -570,7 +574,8 @@ export async function renderBilanAdaptive(container, { bilanId, onExit, onPdf, o
     const { extraFields, extraSubs } = moreCount(block);
     m.fieldsWrap = h('div', { class: 'f-section ba-fields', dataset: { sectionId: block.sectionId } });
     const [bar, objectifs] = shortcutBar(m);
-    const moreBtn = (extraFields || extraSubs || open) ? h('button', {
+    const hasMore = typeof block.hasMore === 'boolean' ? block.hasMore : !!(extraFields || extraSubs);
+    const moreBtn = (hasMore || open) ? h('button', {
       type: 'button', class: `btn ba-more${open ? ' is-open' : ''}`, 'aria-expanded': String(open),
       onclick: () => {
         if (expanded.has(block.id)) expanded.delete(block.id); else expanded.add(block.id);
@@ -578,10 +583,13 @@ export async function renderBilanAdaptive(container, { bilanId, onExit, onPdf, o
       },
     }, open ? '− Moins' : `+ Plus d'éléments${extraFields ? ` (${extraFields})` : ''}`) : null;
     const titleId = 'ba-t-' + block.id.replace(/[^\w-]/g, '_');
-    m.card = h('section', { class: `card ba-block${open ? ' is-open' : ''}`, dataset: { blockId: block.id, sectionId: block.sectionId },
+    const kindLabel = { 'deja-saisi': 'Hors de l’orientation actuelle — données conservées', 'module-ajoute': 'Module ajouté au bilan' }[block.kind];
+    m.card = h('section', { class: `card ba-block${open ? ' is-open' : ''}${block.kind ? ` ba-kind-${block.kind}` : ''}`,
+      dataset: { blockId: block.id, sectionId: block.sectionId, ...(block.kind ? { kind: block.kind } : {}) },
       'aria-labelledby': titleId },
     h('div', { class: 'ba-block-head' },
-      h('h3', { class: 'ba-block-title', id: titleId }, block.title),
+      h('h3', { class: 'ba-block-title', id: titleId }, block.title,
+        kindLabel ? h('span', { class: 'ba-kind' }, kindLabel) : null),
       previousButton(block)),
     bar,
     DRAFT_SECTIONS[block.sectionId] ? draftBar(block) : null,
@@ -609,7 +617,15 @@ export async function renderBilanAdaptive(container, { bilanId, onExit, onPdf, o
 
   // ---------- steps ----------
   function safePlan() {
-    try { return buildStepPlan(B(), { patient }); } catch (e) {
+    try {
+      const p = buildStepPlan(B(), { patient });
+      // The resolver may add the modules of the orientation: store them, otherwise their sections are not printed.
+      const cur = Array.isArray(B().modules) ? B().modules : [];
+      if (Array.isArray(p.modules) && (p.modules.length !== cur.length || p.modules.some(m => !cur.includes(m)))) {
+        session.update({ modules: [...p.modules] });
+      }
+      return p;
+    } catch (e) {
       console.error('buildStepPlan', e);
       return { steps: STEPS.map(s => ({ id: s.id, title: s.title, blocks: [] })), breadcrumb: [], profile: null };
     }

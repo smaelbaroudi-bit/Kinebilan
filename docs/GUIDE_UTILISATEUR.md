@@ -71,7 +71,33 @@ de la liste trouve un patient par nom, prénom ou téléphone (accents ignorés)
 2. Choisissez le **Type de bilan** et la **Date du bilan**.
 3. Touchez **Créer le bilan**.
 
-### L'écran du bilan
+### Vue guidée (par défaut, depuis la V1.1)
+
+Le bilan s'ouvre en **vue guidée**, en 4 étapes : **① Motif et orientation → ② Interrogatoire → ③ Examen →
+④ Synthèse et plan**. Touchez un numéro en haut pour changer d'étape, ou **Suivant ›** en bas.
+
+1. **Orientation** : touchez la **zone** (membre supérieur, membre inférieur, rachis, autres bilans), puis
+   l'**articulation**, puis le **profil clinique** (ex. *Tendinopathie de la coiffe*), puis le **côté**.
+   Pas encore d'idée ? **Je ne sais pas encore** propose un examen de dépistage de l'articulation.
+2. Le bilan se **spécialise** : seuls les questions, mesures et tests utiles au profil s'affichent, du côté atteint.
+3. **+ Plus d'éléments** sous un bloc affiche le reste de la section. Les blocs sans élément essentiel sont
+   rangés en fin d'étape, sous **Compléments facultatifs**.
+4. **Raccourcis** : *Aucun drapeau rouge*, *Amplitudes normales* et *5/5 partout* (ne remplissent que les
+   cases vides : corrigez ensuite les valeurs anormales), objectifs suggérés en puces, *Cocher les techniques
+   suggérées*. *Comparer au côté sain* ajoute l'autre côté.
+5. **Changer d'orientation** : touchez le **fil d'Ariane** (ex. « Membre supérieur › Épaule › Tendinopathie (D) ✎ »).
+   **Rien n'est effacé** : ce qui a été saisi pour l'ancienne orientation reste visible (« Hors de l'orientation
+   actuelle — données conservées ») et imprimé.
+6. À l'étape ④, un **brouillon du diagnostic** est proposé à partir de vos saisies, marqué **« à relire »**
+   tant que vous ne l'avez pas modifié.
+
+Profession et prescripteur sont repris de la fiche patient ; le nombre de séances du plan reprend celui de la
+prescription. Les anciens bilans s'ouvrent aussi en vue guidée, sans perte.
+
+**Vue complète** (bouton en haut) : l'écran de bilan de la V1, avec toutes les sections et les modules ;
+**Vue guidée** pour revenir. Les deux vues travaillent sur les mêmes données.
+
+### L'écran du bilan (vue complète)
 
 - **En haut** : ‹ (retour), le nom du patient, l'état (**Brouillon** ou **Terminé**), **☰** (sommaire),
   **PDF**. Juste en dessous : type et date du bilan, modifiables.

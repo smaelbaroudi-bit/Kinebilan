@@ -1,5 +1,33 @@
 # KinéBilan — Notes de version
 
+## V1.1 — décembre 2026
+
+**Bilan adaptatif (vue guidée)**
+- 4 étapes : motif et orientation → interrogatoire → examen → synthèse et plan.
+- Orientation zone › articulation › profil clinique › côté : 56 profils (membre supérieur, membre inférieur,
+  rachis cervical / dorsal / lombaire, gériatrie, neurologique, respiratoire, pelvi-périnéal, ATM), avec
+  « Je ne sais pas encore » (examen de dépistage).
+- Fil d'Ariane modifiable ; réorientation sans perte de données.
+- Nouveau module « Rachis dorsal ».
+
+**Gain de temps**
+- Essentiel affiché par défaut, complémentaire sur « + Plus d'éléments ».
+- Côté atteint demandé une fois ; raccourcis *Aucun drapeau rouge*, *Amplitudes normales*, *5/5 partout* ;
+  puces (motifs, antécédents, activités limitées, objectifs suggérés, techniques suggérées) ; un questionnaire
+  recommandé par profil ; pré-remplissage depuis la fiche patient ; doublons retirés de l'essentiel.
+- Mesuré par test automatique (même contenu, sans questionnaire) : épaule 48 touchers / 5 saisies (vue complète :
+  73 / 11) ; lombalgie aiguë 37 / 4 (54 / 7) ; gonarthrose 45 / 7 (68 / 10). Durée de saisie estimée ≈ 2 min
+  (non chronométrée sur téléphone).
+
+**Fiche papier**
+- Bilan généraliste à remplir à la main, 1 page A4 noir et blanc, vierge (liste des patients) ou pré-remplie
+  (fiche patient).
+
+**PDF** : ligne « Orientation » et motifs en puces dans la fiche de synthèse et le bilan complet ; le reste est inchangé.
+
+**Conservé** : vue complète V1, PDF complet / synthèse, programme d'exercices, sauvegarde chiffrée, évolution,
+alertes, hors-ligne.
+
 ## V1.0 — novembre 2026
 
 Première version livrée. Application web installable (PWA) pour iPhone et Android, en français,

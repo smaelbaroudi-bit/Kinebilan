@@ -270,7 +270,7 @@ export function buildStepPlan(bilan, { patient } = {}) { // eslint-disable-line 
   moduleBlocks('interrogatoire', [
     ...interroRefs,
     ...examRefs.filter(ref => { const r = parseRef(ref); return r && isInterroSection(r.sectionId); }),
-  ], sid => (isInterroSection(sid) ? sid : `${sid}@interrogatoire`));
+  ], sid => (isInterroSection(sid) ? sid : `${sid}__interrogatoire`));
   // Sections d'interrogatoire des modules orientés (ou de tous les modules actifs sans articulation).
   const interroModules = R.art ? oriModules : modules;
   for (const mid of interroModules) {

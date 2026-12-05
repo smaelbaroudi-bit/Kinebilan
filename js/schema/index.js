@@ -3,6 +3,7 @@
 import { COMMON_SECTIONS } from './common.js';
 import { SCALES } from './scales.js';
 import rachis_cervical from './modules/rachis_cervical.js';
+import rachis_dorsal from './modules/rachis_dorsal.js';
 import rachis_lombaire from './modules/rachis_lombaire.js';
 import epaule from './modules/epaule.js';
 import coude_poignet_main from './modules/coude_poignet_main.js';
@@ -20,7 +21,7 @@ export { COMMON_SECTIONS, SCALES };
 export const CATEGORIES = ['Musculo-squelettique', 'Gériatrie', 'Neurologique', 'Respiratoire', 'Pelvi-périnéal'];
 
 export const MODULES = [
-  rachis_cervical, rachis_lombaire, epaule, coude_poignet_main, hanche, genou, cheville_pied, atm,
+  rachis_cervical, rachis_dorsal, rachis_lombaire, epaule, coude_poignet_main, hanche, genou, cheville_pied, atm,
   geriatrie, neuro, respiratoire, perineologie,
 ];
 

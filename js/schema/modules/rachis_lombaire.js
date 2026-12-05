@@ -6,6 +6,49 @@ export default {
   category: 'Musculo-squelettique',
   sections: [
     {
+      // V1.1 — Questions propres aux profils cliniques. Imprimées seulement si renseignées.
+      id: 'rachis_lombaire_interrogatoire',
+      title: 'Rachis lombaire — Interrogatoire spécifique',
+      fields: [
+        { id: 'episodes', type: 'radio', label: 'Épisodes antérieurs', options: opts([
+          ['premier', 'Premier épisode'], ['recidive', 'Récidive (épisodes antérieurs)'], ['continu', 'Douleur continue depuis plusieurs mois'],
+        ]) },
+        { id: 'irradiation', type: 'radio', label: 'Irradiation de la douleur', pdfLabel: 'Irradiation', options: opts([
+          ['aucune', 'Aucune (douleur lombaire seule)'], ['fesse_cuisse', 'Fesse / cuisse (au-dessus du genou)'], ['sous_genou', 'Sous le genou (radiculaire)'],
+        ]) },
+        { id: 'aggravation', type: 'checkboxes', label: 'Douleur aggravée par', pdfLabel: 'Aggravée par', options: opts([
+          ['assis', 'Position assise'], ['debout', 'Station debout'], ['flexion', 'Flexion du tronc'], ['extension', 'Extension du tronc'],
+          ['marche', 'Marche'], ['toux', 'Toux, éternuement'], ['matin', 'Réveil / dérouillage matinal'],
+        ]) },
+        { id: 'prises_en_charge', type: 'checkboxes', label: 'Prises en charge antérieures', pdfLabel: 'Prises en charge antérieures', options: opts([
+          ['kine', 'Kinésithérapie'], ['infiltrations', 'Infiltrations'], ['programme', 'Programme de réadaptation / restauration fonctionnelle'],
+          ['chirurgie', 'Chirurgie du rachis'], ['aucune', 'Aucune'],
+        ]) },
+        { id: 'activite_maintenue', type: 'bool', label: 'Activité physique régulière maintenue malgré la douleur', pdfLabel: 'Activité physique maintenue' },
+        { id: 'trajet', type: 'radio', label: 'Trajet de la douleur radiculaire', pdfLabel: 'Trajet', options: opts([
+          ['l5', 'L5 (face latérale de jambe, dos du pied, gros orteil)'], ['s1', 'S1 (face postérieure, talon, bord latéral du pied)'],
+          ['crural', 'Cruralgie L3-L4 (face antérieure de cuisse, genou, jambe)'], ['imprecis', 'Mal systématisé'],
+        ]) },
+        { id: 'douleur_dominante', type: 'radio', label: 'Douleur dominante', options: opts([
+          ['jambe', 'Jambe > dos'], ['dos', 'Dos > jambe'], ['egale', 'Équivalente'],
+        ]) },
+        { id: 'faiblesse', type: 'bool', label: 'Faiblesse ressentie (pied qui accroche, genou qui lâche)', pdfLabel: 'Faiblesse ressentie' },
+        { id: 'chir_type', type: 'radio', label: 'Intervention', options: opts([
+          ['discectomie', 'Cure de hernie discale'], ['arthrodese', 'Arthrodèse'], ['decompression', 'Laminectomie / recalibrage'], ['autre', 'Autre'],
+        ]) },
+        { id: 'niveau_opere', type: 'text', label: 'Niveau(x) opéré(s)', placeholder: 'ex. L4-L5' },
+        { id: 'consignes_postop', type: 'checkboxes', label: 'Consignes post-opératoires', pdfLabel: 'Consignes', options: opts([
+          ['corset', 'Corset / lombostat'], ['assis_limite', 'Position assise limitée'], ['charges', 'Pas de port de charges / de flexion répétée'],
+          ['sport_differe', 'Reprise sportive différée'],
+        ]) },
+        { id: 'douleur_residuelle', type: 'radio', label: 'Douleur radiculaire depuis l\'intervention', pdfLabel: 'Douleur radiculaire résiduelle', options: opts([
+          ['disparue', 'Disparue'], ['amelioree', 'Améliorée'], ['persistante', 'Persistante / aggravée'],
+        ]) },
+        { id: 'claudication', type: 'bool', label: 'Douleurs / fourmillements des jambes à la marche, obligeant à s\'arrêter (claudication)', pdfLabel: 'Claudication neurogène' },
+        { id: 'soulagement_flexion', type: 'bool', label: 'Soulagement penché en avant / assis (caddie, vélo)', pdfLabel: 'Soulagé en flexion' },
+      ],
+    },
+    {
       id: 'lombaire_mobilite',
       title: 'Rachis lombaire — Mobilité',
       fields: [

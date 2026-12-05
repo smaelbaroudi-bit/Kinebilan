@@ -1,10 +1,36 @@
-import { pairNumbers } from '../helpers.js';
+import { opts, pairNumbers, Q } from '../helpers.js';
 
 export default {
   id: 'hanche',
   title: 'Hanche',
   category: 'Musculo-squelettique',
   sections: [
+    {
+      // V1.1 — Questions propres aux profils cliniques. Imprimées seulement si renseignées.
+      id: 'hanche_interrogatoire',
+      title: 'Hanche — Interrogatoire spécifique',
+      fields: [
+        { id: 'localisation', type: 'radio', label: 'Localisation principale de la douleur', pdfLabel: 'Localisation', options: opts([
+          ['inguinale', 'Pli de l\'aine (inguinale)'], ['laterale', 'Face latérale (grand trochanter)'], ['fessiere', 'Fesse'],
+          ['cuisse_genou', 'Cuisse / genou (douleur projetée)'],
+        ]) },
+        Q.projetChir(),
+        Q.infiltrations(),
+        { id: 'decubitus_lateral', type: 'bool', label: 'Douleur couché(e) sur le côté', pdfLabel: 'Douleur en décubitus latéral' },
+        { id: 'posture_hanchee', type: 'bool', label: 'Douleur debout « hanché(e) » ou jambes croisées', pdfLabel: 'Douleur hanché / jambes croisées' },
+        { id: 'blocages', type: 'bool', label: 'Accrochages, blocages, ressauts douloureux', pdfLabel: 'Sensations mécaniques' },
+        { id: 'sport_flexion', type: 'bool', label: 'Sport en flexion / rotation de hanche (football, arts martiaux, danse, hockey…)', pdfLabel: 'Sport en flexion-rotation' },
+        { id: 'voie_abord', type: 'radio', label: 'Voie d\'abord', options: opts([
+          ['anterieure', 'Antérieure'], ['posterieure', 'Postérieure'], ['laterale', 'Latérale / antéro-latérale'], ['inconnue', 'Non précisée'],
+        ]) },
+        Q.appui(),
+        { id: 'precautions', type: 'checkboxes', label: 'Précautions de mouvement prescrites', pdfLabel: 'Précautions', options: opts([
+          ['flexion_rm', 'Éviter flexion > 90° + adduction + rotation médiale'], ['extension_rl', 'Éviter extension + rotation latérale'],
+          ['aucune', 'Aucune précaution particulière'],
+        ]) },
+        Q.postopSuites([['luxation', 'Luxation de la prothèse'], ['inegalite', 'Inégalité de longueur ressentie']]),
+      ],
+    },
     {
       id: 'hanche_amplitudes',
       title: 'Hanche — Amplitudes',

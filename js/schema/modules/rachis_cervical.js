@@ -6,6 +6,44 @@ export default {
   category: 'Musculo-squelettique',
   sections: [
     {
+      // V1.1 — Questions propres aux profils cliniques. Imprimées seulement si renseignées.
+      id: 'rachis_cervical_interrogatoire',
+      title: 'Rachis cervical — Interrogatoire spécifique',
+      fields: [
+        { id: 'irradiation', type: 'radio', label: 'Irradiation de la douleur', pdfLabel: 'Irradiation', options: opts([
+          ['aucune', 'Aucune (douleur cervicale seule)'], ['epaule', 'Vers l\'épaule / l\'omoplate'], ['bras', 'Dans le bras, au-dessus du coude'],
+          ['main', 'Jusqu\'à l\'avant-bras / la main'],
+        ]) },
+        { id: 'posture_travail', type: 'bool', label: 'Postures prolongées (écran, tête penchée, conduite)', pdfLabel: 'Postures prolongées' },
+        { id: 'sommeil', type: 'bool', label: 'Sommeil perturbé par la douleur', pdfLabel: 'Sommeil perturbé' },
+        { id: 'territoire', type: 'checkboxes', label: 'Territoire des paresthésies / de la douleur radiculaire', pdfLabel: 'Territoire radiculaire', options: opts([
+          ['c5', 'C5 (moignon de l\'épaule, face latérale du bras)'], ['c6', 'C6 (face latérale de l\'avant-bras, pouce)'],
+          ['c7', 'C7 (face postérieure, majeur)'], ['c8', 'C8 (bord médial, 4e–5e doigts)'], ['t1', 'T1 (face médiale du bras)'],
+        ]) },
+        { id: 'toux', type: 'bool', label: 'Douleur majorée par la toux, l\'éternuement', pdfLabel: 'Majorée par la toux' },
+        { id: 'myelopathie', type: 'bool', label: 'Maladresse des deux mains ou troubles de la marche (myélopathie à éliminer)', pdfLabel: 'Signes de myélopathie' },
+        { id: 'circonstances', type: 'radio', label: 'Circonstances du traumatisme', pdfLabel: 'Circonstances', options: opts([
+          ['avp', 'Accident de la voie publique'], ['sport', 'Sport'], ['chute', 'Chute'], ['autre', 'Autre'],
+        ]) },
+        { id: 'apparition', type: 'radio', label: 'Apparition des douleurs après le traumatisme', pdfLabel: 'Apparition', options: opts([
+          ['immediate', 'Immédiate'], ['differee', 'Différée (dans les 48 h)'],
+        ]) },
+        { id: 'collier', type: 'bool', label: 'Collier cervical porté', pdfLabel: 'Collier cervical' },
+        { id: 'cephalees_frequence', type: 'radio', label: 'Fréquence des céphalées', pdfLabel: 'Céphalées : fréquence', options: opts([
+          ['rares', 'Occasionnelles (< 1 jour / mois)'], ['episodiques', 'Épisodiques (1 à 14 jours / mois)'], ['chroniques', 'Chroniques (≥ 15 jours / mois)'],
+        ]) },
+        { id: 'cephalees_localisation', type: 'radio', label: 'Localisation des céphalées', pdfLabel: 'Céphalées : localisation', options: opts([
+          ['sous_occipitale', 'Sous-occipitale, irradiant vers l\'avant, du même côté'], ['bilaterale', 'Bilatérale « en casque »'],
+          ['alternante', 'Unilatérale changeant de côté'], ['variable', 'Variable'],
+        ]) },
+        { id: 'cephalees_cou', type: 'bool', label: 'Céphalées déclenchées par les mouvements / postures du cou', pdfLabel: 'Céphalées liées au cou' },
+        { id: 'signes_migraine', type: 'checkboxes', label: 'Signes associés aux céphalées', pdfLabel: 'Signes associés', options: [
+          { value: 'aucun', label: 'Aucun', exclusive: true },
+          ...opts([['nausees', 'Nausées / vomissements'], ['photophobie', 'Photo- / phonophobie'], ['aura', 'Aura visuelle'], ['vertiges', 'Vertiges']]),
+        ] },
+      ],
+    },
+    {
       id: 'cervical_amplitudes',
       title: 'Rachis cervical — Amplitudes',
       fields: [

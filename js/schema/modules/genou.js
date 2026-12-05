@@ -1,10 +1,51 @@
-import { opts, pairNumbers } from '../helpers.js';
+import { opts, pairNumbers, Q } from '../helpers.js';
 
 export default {
   id: 'genou',
   title: 'Genou',
   category: 'Musculo-squelettique',
   sections: [
+    {
+      // V1.1 — Questions propres aux profils cliniques. Imprimées seulement si renseignées.
+      id: 'genou_interrogatoire',
+      title: 'Genou — Interrogatoire spécifique',
+      fields: [
+        { id: 'epanchements', type: 'bool', label: 'Gonflements / épanchements à répétition', pdfLabel: 'Épanchements récidivants' },
+        { id: 'derobements', type: 'bool', label: 'Dérobements, sensation d\'instabilité', pdfLabel: 'Dérobements' },
+        { id: 'blocages', type: 'radio', label: 'Blocages', options: opts([
+          ['aucun', 'Aucun'], ['pseudo', 'Pseudo-blocages (accrochages)'], ['vrais', 'Blocages vrais (extension impossible)'],
+        ]) },
+        Q.projetChir(),
+        Q.infiltrations(),
+        Q.appui(),
+        { id: 'attelle', type: 'bool', label: 'Attelle / orthèse de genou prescrite', pdfLabel: 'Attelle' },
+        Q.postopSuites([['mobilisation_ag', 'Mobilisation sous anesthésie']]),
+        { id: 'lca_statut', type: 'radio', label: 'Prise en charge du LCA', pdfLabel: 'LCA', options: opts([
+          ['opere', 'Ligamentoplastie réalisée'], ['non_opere', 'Traitement fonctionnel (non opéré)'], ['attente', 'En attente de chirurgie'],
+        ]) },
+        { id: 'greffe', type: 'radio', label: 'Type de greffe', options: opts([
+          ['ischios', 'Ischio-jambiers (DIDT / DT4)'], ['kj', 'Tendon patellaire (KJ)'], ['quadricipital', 'Tendon quadricipital'], ['autre', 'Autre'],
+        ]) },
+        { id: 'gestes_associes', type: 'checkboxes', label: 'Gestes associés', options: opts([
+          ['suture_menisque', 'Suture méniscale'], ['meniscectomie', 'Méniscectomie'], ['tenodese', 'Ténodèse latérale'], ['autre', 'Autre'],
+        ]) },
+        { id: 'menisque_statut', type: 'radio', label: 'Prise en charge méniscale', pdfLabel: 'Ménisque', options: opts([
+          ['non_opere', 'Non opéré'], ['meniscectomie', 'Méniscectomie partielle'], ['suture', 'Suture méniscale'],
+        ]) },
+        { id: 'sport_pivot', type: 'radio', label: 'Type de sport pratiqué', pdfLabel: 'Sport', options: opts([
+          ['pivot_contact', 'Pivot-contact'], ['pivot', 'Pivot sans contact'], ['sans_pivot', 'Sans pivot'], ['aucun', 'Pas de sport'],
+        ]) },
+        { id: 'luxation_rotule', type: 'radio', label: 'Luxation de la rotule', options: opts([
+          ['aucune', 'Jamais'], ['une', 'Un épisode'], ['recidivante', 'Épisodes répétés'],
+        ]) },
+        Q.chargeSport(),
+        { id: 'sport_saut', type: 'bool', label: 'Sport avec sauts / impulsions répétés', pdfLabel: 'Sport avec sauts' },
+        { id: 'douleur_effort', type: 'radio', label: 'Comportement de la douleur à l\'effort', pdfLabel: 'Douleur à l\'effort', options: opts([
+          ['apres', 'Seulement après l\'effort'], ['echauffement', 'En début d\'effort, disparaît à l\'échauffement'],
+          ['pendant', 'Persiste pendant l\'effort'], ['empeche', 'Empêche l\'activité'],
+        ]) },
+      ],
+    },
     {
       id: 'genou_amplitudes',
       title: 'Genou — Amplitudes et périmètres',

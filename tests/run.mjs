@@ -12,6 +12,8 @@ import { EXERCISES, getExercise, EXERCISE_CATEGORIES } from '../js/exercises/lib
 import { formatDosage } from '../js/exercises/format.js';
 import { buildDocDefinition } from '../js/pdf/build.js';
 import { buildProgrammeDoc, formatDosage as pdfFormatDosage } from '../js/pdf/programme-build.js';
+import { buildPaperSheetDoc, paperSheetFilename, clipToWidth, textWidth } from '../js/pdf/fiche-papier.js';
+import { renderPdfNode } from './pdfmake-node.mjs';
 import { bodyChartToSVG } from '../js/ui/bodychart.js';
 import { encryptJSON, decryptJSON } from '../js/crypto.js';
 
@@ -231,6 +233,92 @@ test('buildProgrammeDoc : bilan vide et programme riche', () => {
   const t = texts(doc);
   assert.match(t, /Marche rapide/);
   assert.match(t, /repos 45 s/);
+});
+
+// ---------- fiche papier (1 page A4, noir et blanc) ----------
+const LONG = 'Anticonstitutionnellementextraordinairement-Delaroche-Saint-Martin de la Grande Vallée du Rhône';
+const cabinet = { nomCabinet: 'Cabinet de kinésithérapie des Tilleuls', praticien: 'Camille Martin', titre: 'Masseur-kinésithérapeute D.E.',
+  adresse: '12 rue des Lilas', codePostal: '69000', ville: 'Lyon', telephone: '04 00 00 00 00', email: 'contact@exemple.fr', rpps: '10000000000' };
+const fichePatient = { nom: 'Exemple', prenom: 'Jeanne', dateNaissance: '1958-04-12', sexe: 'F', profession: 'Retraitée',
+  medecinPrescripteur: 'Dr Fictif', telephone: '06 00 00 00 00' };
+const PNG_1PX = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+const FICHES = {
+  'vierge sans réglages': {},
+  'vierge, réglages du cabinet': { settings: cabinet },
+  'pré-remplie': { settings: cabinet, patient: fichePatient, date: '2026-12-05' },
+  'pré-remplie sans réglages': { settings: {}, patient: fichePatient },
+  'pré-remplie, logo': { settings: { ...cabinet, logo: PNG_1PX }, patient: fichePatient },
+  'noms et réglages très longs': {
+    settings: { ...Object.fromEntries(Object.entries(cabinet).map(([k, v]) => [k, `${v} ${LONG}`])), logo: PNG_1PX },
+    patient: { ...Object.fromEntries(Object.entries(fichePatient).map(([k, v]) => [k, `${v} ${LONG}`])), dateNaissance: '1958-04-12', sexe: 'M' },
+    date: '2026-12-05' },
+  'lettres larges (pire cas)': {
+    settings: Object.fromEntries(Object.keys(cabinet).map(k => [k, 'MWMW'.repeat(30)])),
+    patient: { ...Object.fromEntries(Object.keys(fichePatient).map(k => [k, 'WMWM'.repeat(25)])), dateNaissance: '1958-04-12', sexe: 'autre' } },
+  'patient vide': { settings: null, patient: {} },
+};
+const isGrey = c => { const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(c); return !!m && m[1] === m[2] && m[2] === m[3]; };
+
+test('buildPaperSheetDoc : vierge / pré-remplie, avec et sans réglages, noms très longs', () => {
+  for (const [name, args] of Object.entries(FICHES)) {
+    for (const density of [0, 1]) {
+      const doc = buildPaperSheetDoc({ ...args, density });
+      assert.equal(doc.pageSize, 'A4', name);
+      assert.equal(doc.pageOrientation, 'portrait', name);
+      assert.ok(doc.pageMargins.every(m => m >= 28.35), `${name} : marges ≥ 10 mm`);
+      assert.ok(doc.defaultStyle.fontSize >= 8, `${name} : police ≥ 8 pt`);
+      assert.equal(typeof doc.footer, 'function');
+      walk(doc.content, n => {
+        if (typeof n.fontSize === 'number') assert.ok(n.fontSize >= 8, `${name} : police ${n.fontSize} pt`);
+        for (const k of ['color', 'lineColor', 'fillColor']) if (typeof n[k] === 'string') assert.ok(isGrey(n[k]), `${name} : couleur ${n[k]}`);
+        if (typeof n.svg === 'string') for (const c of n.svg.match(/#[0-9a-f]{6}/gi) || []) assert.ok(isGrey(c), `${name} : SVG ${c}`);
+        if (typeof n.text === 'string' && n.noWrap) assert.ok(n.text.length < 120, `${name} : texte non tronqué`);
+      });
+      JSON.stringify(doc.content);
+    }
+  }
+  const vierge = texts(buildPaperSheetDoc({ settings: {} }));
+  for (const t of ['Identité', 'Motif', 'Antécédents', 'Douleur', 'Drapeaux rouges', 'Examen clinique', 'Limitations fonctionnelles', 'objectifs', 'Plan de traitement'])
+    assert.match(vierge, new RegExp(t, 'i'), `rubrique ${t}`);
+  assert.doesNotMatch(vierge, /Tilleuls|EXEMPLE/);
+  const pre = buildPaperSheetDoc(FICHES['pré-remplie']);
+  const tp = texts(pre);
+  assert.match(tp, /EXEMPLE/);
+  assert.match(tp, /Jeanne/);
+  assert.match(tp, /12\/04\/1958 \(68 ans\)/);
+  assert.match(tp, /05\/12\/2026/);
+  assert.match(tp, /Cabinet de kinésithérapie des Tilleuls/);
+  assert.match(texts(buildPaperSheetDoc({ settings: cabinet })), /Tilleuls/, 'vierge : en-tête du cabinet si réglages');
+  // Sexe coché : une seule case avec la croix (2 lignes)
+  let crosses = 0;
+  walk(pre.content, n => { if (Array.isArray(n.canvas) && n.canvas.length === 3 && n.canvas[0].type === 'rect') crosses++; });
+  assert.equal(crosses, 1);
+  const long = texts(buildPaperSheetDoc(FICHES['noms et réglages très longs']));
+  assert.match(long, /…/, 'valeurs longues tronquées');
+  assert.ok(!long.includes(LONG), 'aucune valeur longue imprimée en entier');
+});
+test('paperSheetFilename, clipToWidth', () => {
+  assert.equal(paperSheetFilename(null), 'fiche-bilan-vierge.pdf');
+  assert.equal(paperSheetFilename({ nom: 'Éléonore-d’Aubigné', prenom: 'Zoé Ève' }), 'fiche-bilan-ELEONORE-D-AUBIGNE-Zoe-Eve.pdf');
+  assert.equal(paperSheetFilename({}), 'fiche-bilan-patient.pdf');
+  assert.ok(paperSheetFilename({ nom: LONG, prenom: LONG }).length <= 100);
+  assert.equal(clipToWidth('Court', 100, 9), 'Court');
+  const c = clipToWidth(LONG, 100, 9, true);
+  assert.ok(c.endsWith('…') && textWidth(c, 9, true) <= 100);
+});
+test('fiche papier : rendu pdfmake réel = exactement 1 page (Node, polices embarquées)', async () => {
+  for (const [name, args] of Object.entries(FICHES)) {
+    for (const density of [0, 1]) {
+      let footerCount = 0;
+      const doc = buildPaperSheetDoc({ ...args, density });
+      const footer = doc.footer;
+      doc.footer = (c, n) => { footerCount = n; return footer(c, n); };
+      const { pages, buffer } = await renderPdfNode(doc);
+      assert.equal(pages, 1, `${name} (densité ${density}) : ${pages} pages`);
+      assert.equal(footerCount, 1, `${name} : pdfmake compte ${footerCount} pages`);
+      assert.ok(buffer.length > 5000 && buffer.subarray(0, 5).toString() === '%PDF-');
+    }
+  }
 });
 
 // ---------- cohérence du schéma et de la bibliothèque ----------

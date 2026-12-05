@@ -188,7 +188,7 @@ function scale010(label, D) {
 
 /** Silhouettes face / dos à colorier (formes partagées avec le schéma corporel de l'application). */
 export function silhouetteSVG(width = 130) {
-  const PAD = 8, GAP = 18, TOP = 22;
+  const PAD = 8, GAP = 18, TOP = 32;
   const W = PAD * 2 + VIEW_W * 2 + GAP;
   const H = TOP + VIEW_H + 4;
   const height = Math.round((width * H / W) * 10) / 10;
@@ -198,9 +198,9 @@ export function silhouetteSVG(width = 130) {
     const ox = PAD + i * (VIEW_W + GAP);
     parts.push({ tag: 'g', attrs: { transform: `translate(${ox} ${TOP})` },
       children: silhouetteShapes(id, { stroke: INK, fill: '#ffffff', detail: '#8a8a8a', sw: 2 }) });
-    parts.push({ tag: 'text', attrs: { x: ox + VIEW_W / 2, y: 16, 'text-anchor': 'middle', 'font-family': font, 'font-size': 18, 'font-weight': 'bold', fill: INK }, text: label });
-    parts.push({ tag: 'text', attrs: { x: ox + 4, y: TOP + 18, 'font-family': font, 'font-size': 18, 'font-weight': 'bold', fill: INK }, text: left });
-    parts.push({ tag: 'text', attrs: { x: ox + VIEW_W - 4, y: TOP + 18, 'text-anchor': 'end', 'font-family': font, 'font-size': 18, 'font-weight': 'bold', fill: INK }, text: right });
+    parts.push({ tag: 'text', attrs: { x: ox + VIEW_W / 2, y: 24, 'text-anchor': 'middle', 'font-family': font, 'font-size': 27, 'font-weight': 'bold', fill: INK }, text: label });
+    parts.push({ tag: 'text', attrs: { x: ox + 4, y: TOP + 26, 'font-family': font, 'font-size': 27, 'font-weight': 'bold', fill: INK }, text: left });
+    parts.push({ tag: 'text', attrs: { x: ox + VIEW_W - 4, y: TOP + 26, 'text-anchor': 'end', 'font-family': font, 'font-size': 27, 'font-weight': 'bold', fill: INK }, text: right });
   });
   return {
     svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${W} ${H}">`
@@ -225,8 +225,8 @@ function cabinetLines(settings, maxW) {
   const add = (text, fontSize, bold = false) => { if (text) lines.push({ text: clipToWidth(text, maxW, fontSize, bold), fontSize, bold, noWrap: true }); };
   add(s.nomCabinet, 9, true);
   add([s.praticien, s.titre].filter(Boolean).join(', '), 8);
-  add([s.adresse, [s.codePostal, s.ville].filter(Boolean).join(' ')].filter(Boolean).join(', '), 7.6);
-  add([s.telephone && `Tél. ${s.telephone}`, s.email].filter(Boolean).join('  ·  '), 7.6);
+  add([s.adresse, [s.codePostal, s.ville].filter(Boolean).join(' ')].filter(Boolean).join(', '), 8);
+  add([s.telephone && `Tél. ${s.telephone}`, s.email].filter(Boolean).join('  ·  '), 8);
   return lines;
 }
 
@@ -278,7 +278,7 @@ function identity(patient, date, D) {
   return [
     sectionTitle('Identité', D, CONTENT_W, {
       text: has ? 'Document confidentiel — données de santé' : 'Document confidentiel une fois rempli — données de santé',
-      width: 'auto', fontSize: 6.8, italics: true, color: GREY, margin: [0, 2, 0, 0],
+      width: 'auto', fontSize: 8, italics: true, color: GREY, margin: [0, 2, 0, 0],
     }),
     fieldRow([
       ['Nom :', val(String(p.nom || '').toUpperCase(), 166), '*'],
@@ -339,7 +339,7 @@ function motifEtDouleur(D) {
           width: sil.width,
           stack: [
             { svg: sil.svg, width: sil.width, height: sil.height },
-            { text: 'Hachurer les zones douloureuses', fontSize: 7.4, italics: true, alignment: 'center', margin: [0, 1, 0, 0] },
+            { text: 'Hachurer les zones douloureuses', fontSize: 8, italics: true, alignment: 'center', margin: [0, 1, 0, 0] },
           ],
         },
       ],
@@ -362,7 +362,7 @@ function antecedentsEtDrapeaux(D) {
     sectionTitle('Drapeaux rouges', D, HALF_W, { ...check('aucun'), fontSize: D.font, bold: true }),
     checkGrid(['perte de poids inexpliquée', 'fièvre / AEG', 'douleur nocturne permanente', 'traumatisme violent',
       'déficit neurologique', 'troubles sphinctériens', 'corticothérapie prolongée', 'signes de phlébite'], 2, D, { widths: [128, '*'] }),
-    { text: 'Si drapeau rouge : avis médical avant de poursuivre la prise en charge.', fontSize: 7.4, italics: true, margin: [0, D.row, 0, 0] },
+    { text: 'Si drapeau rouge : avis médical avant de poursuivre la prise en charge.', fontSize: 8, italics: true, margin: [0, D.row, 0, 0] },
   ];
   return [{ columns: [{ width: HALF_W, stack: antecedents }, { width: HALF_W, stack: drapeaux }], columnGap: HALF_GAP }];
 }
@@ -445,7 +445,7 @@ function plan(D) {
         },
         {
           width: sigW,
-          table: { widths: ['*'], heights: [50], body: [[{ text: 'Signature du praticien', fontSize: 7.4, italics: true, color: GREY }]] },
+          table: { widths: ['*'], heights: [50], body: [[{ text: 'Signature du praticien', fontSize: 8, italics: true, color: GREY }]] },
           layout: {
             hLineWidth: () => 0.7, vLineWidth: () => 0.7, hLineColor: () => GREY, vLineColor: () => GREY,
             paddingLeft: () => 4, paddingTop: () => 3,

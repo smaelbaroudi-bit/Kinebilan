@@ -162,3 +162,16 @@ doublant le temps de repérage). À confirmer au chronomètre sur un vrai télé
 - **Chronométrage réel** d'un bilan : seule une estimation à partir des touchers mesurés est fournie.
 - Lecteur d'écran (VoiceOver / TalkBack) : seuls les noms accessibles ont été vérifiés automatiquement.
 - Les 46 profils non parcourus de bout en bout dans le navigateur (couverts par les tests node du résolveur).
+
+
+## Phase 6 — corrections après recette (05/12/2026, Chef de projet)
+
+| Anomalie | Correction | Vérification |
+|---|---|---|
+| QA-101 | Marque « Brouillon auto — à relire » enregistrée dans le bilan (`bilan.autoDraft`), retirée dès que le texte est modifié ; pas de brouillon automatique sur un bilan sans orientation (ancien bilan V1) — bouton « Proposer un brouillon » conservé | t10 67/67, t11 127/127 |
+| QA-103, QA-107 | Blocs sans élément essentiel regroupés en fin d'étape (« Compléments facultatifs »), compacts | t11 127/127, capture 320 px relue |
+| QA-104 | Puces des tests ≥ 44 px | t11 M.360.2 OK (seul échec de la recette) |
+| QA-106 | Fiche papier : ligne « Autre » (neuro, respiratoire, pelvi-périnéal, gériatrie, ATM) | 1 page (tests node + pdfinfo), rendu relu |
+
+Résultats après corrections : `node tests/run.mjs` 44/44 ; t9 8/8 ; t10 67/67 ; t11 **127/127** (même liste de vérifications que sur 53658f6, l'échec M.360.2 en moins).
+Restent ouverts : QA-105 (scripts de recette V1 à mettre à jour — échecs identiques sur V1.0). Non testé : vrais téléphones, impression réelle, chronométrage réel.

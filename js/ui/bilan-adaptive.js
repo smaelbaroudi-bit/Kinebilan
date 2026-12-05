@@ -60,6 +60,12 @@ export async function renderBilanAdaptive(container, { bilanId, onExit, onPdf, o
   const drafted = {};              // sectionId -> Set(fieldId) filled by an automatic draft, not yet edited
   const autoDrafted = new Set();   // diagnostic fields already drafted automatically in this session
   const prefilled = new Set();     // prefills already applied in this session
+  // QA-101 : reprise des marques « à relire » enregistrées, seulement si le texte n'a pas changé depuis.
+  for (const [sid, marks] of Object.entries(isObj(B().autoDraft) ? B().autoDraft : {})) {
+    if (!isObj(marks)) continue;
+    const ids = Object.keys(marks).filter(id => typeof marks[id] === 'string' && sectionValues(sid)[id] === marks[id]);
+    if (ids.length) { drafted[sid] = new Set(ids); if (sid === 'diagnostic_kine') ids.forEach(id => autoDrafted.add(id)); }
+  }
   let mounted = [];                // blocks on screen: { block, card, fieldsWrap, items, refreshShortcuts }
 
   session.attach(() => root.isConnected);
@@ -294,9 +300,23 @@ export async function renderBilanAdaptive(container, { bilanId, onExit, onPdf, o
   async function synth() { synthMod = synthMod || await import('../automation/synthesis.js'); return synthMod; }
   function markDrafted(sid, ids) { drafted[sid] = new Set([...(drafted[sid] || []), ...ids]); }
 
-  /** Step 4 opened: fills the EMPTY diagnostic fields once (marked « à relire »). */
+  // QA-101 : marque « à relire » enregistrée dans le bilan (bilan.autoDraft = { sectionId: { fieldId: texte } }) ;
+  // elle disparaît dès que le texte est modifié (dans l'une ou l'autre vue).
+  function draftMarks() {
+    const out = {};
+    for (const [sid, set] of Object.entries(drafted)) {
+      const vals = sectionValues(sid);
+      const keep = [...set].filter(id => typeof vals[id] === 'string' && vals[id].trim());
+      if (keep.length) out[sid] = Object.fromEntries(keep.map(id => [id, vals[id]]));
+    }
+    return out;
+  }
+  function saveDraftMarks() { session.update({ autoDraft: draftMarks() }); }
+
+  /** Step 4 opened: fills the EMPTY diagnostic fields once (marked « à relire »). Guided bilans only. */
   async function autoDraftDiagnostic() {
     if (B().status === 'termine') return;
+    if (!orientation().articulation) return; // ancien bilan ou orientation absente : bouton « Proposer un brouillon » seulement
     if (!plan.steps[stepIdx].blocks.some(b => b.shortcuts.includes('diagnostic'))) return;
     const cur = sectionValues('diagnostic_kine');
     const ids = DRAFT_SECTIONS.diagnostic_kine.filter(id => !autoDrafted.has(id) && emptyText(cur[id]));
@@ -309,6 +329,7 @@ export async function renderBilanAdaptive(container, { bilanId, onExit, onPdf, o
     for (const id of targets) { next[id] = draft[id].trim(); autoDrafted.add(id); }
     markDrafted('diagnostic_kine', targets);
     session.update({ data: { ...B().data, diagnostic_kine: next } });
+    saveDraftMarks();
     toast('Brouillon du diagnostic proposé — à relire', 'info');
   }
 
@@ -342,6 +363,7 @@ export async function renderBilanAdaptive(container, { bilanId, onExit, onPdf, o
     for (const id of targets) next[id] = draft[id].trim();
     markDrafted(sid, targets);
     session.update({ data: { ...B().data, [sid]: next } });
+    saveDraftMarks();
     rerenderBlock(block.id, { recompute: true });
     toast(`Brouillon proposé (${targets.length} champ${targets.length > 1 ? 's' : ''}) — à relire`, 'success');
   }
@@ -524,6 +546,7 @@ export async function renderBilanAdaptive(container, { bilanId, onExit, onPdf, o
       const el = renderField(field, vals[field.id], (v) => {
         session.setField(sid, field.id, v);
         if (drafted[sid]?.delete(field.id)) {
+          saveDraftMarks();
           el.classList.remove('is-draft');
           el.querySelector('.be-draft-tag')?.remove();
           if (!drafted[sid].size) m.card.querySelector('.be-draft')?.replaceWith(draftBar(block));
@@ -568,8 +591,8 @@ export async function renderBilanAdaptive(container, { bilanId, onExit, onPdf, o
     }) };
   }
 
-  function renderBlock(block) {
-    const m = { block, items: [] };
+  function renderBlock(block, { compact = false } = {}) {
+    const m = { block, items: [], compact };
     const open = expanded.has(block.id);
     const { extraFields, extraSubs } = moreCount(block);
     m.fieldsWrap = h('div', { class: 'f-section ba-fields', dataset: { sectionId: block.sectionId } });
@@ -584,7 +607,7 @@ export async function renderBilanAdaptive(container, { bilanId, onExit, onPdf, o
     }, open ? '− Moins' : `+ Plus d'éléments${extraFields ? ` (${extraFields})` : ''}`) : null;
     const titleId = 'ba-t-' + block.id.replace(/[^\w-]/g, '_');
     const kindLabel = { 'deja-saisi': 'Hors de l’orientation actuelle — données conservées', 'module-ajoute': 'Module ajouté au bilan' }[block.kind];
-    m.card = h('section', { class: `card ba-block${open ? ' is-open' : ''}${block.kind ? ` ba-kind-${block.kind}` : ''}`,
+    m.card = h('section', { class: `card ba-block${compact ? ' ba-compact' : ''}${open ? ' is-open' : ''}${block.kind ? ` ba-kind-${block.kind}` : ''}`,
       dataset: { blockId: block.id, sectionId: block.sectionId, ...(block.kind ? { kind: block.kind } : {}) },
       'aria-labelledby': titleId },
     h('div', { class: 'ba-block-head' },
@@ -610,7 +633,7 @@ export async function renderBilanAdaptive(container, { bilanId, onExit, onPdf, o
       if (!block) { renderStep({ keepScroll: true }); return; }
     }
     mounted = mounted.filter(m => m !== old);
-    const card = renderBlock(block);
+    const card = renderBlock(block, { compact: old.compact });
     old.card.replaceWith(card);
     if (focusMore) card.querySelector('.ba-more')?.focus({ preventScroll: true });
   }
@@ -666,7 +689,15 @@ export async function renderBilanAdaptive(container, { bilanId, onExit, onPdf, o
     const step = plan.steps[stepIdx] || { id: STEPS[stepIdx].id, title: STEPS[stepIdx].title, blocks: [] };
     const last = stepIdx === STEPS.length - 1;
     const nextStep = STEPS[stepIdx + 1];
-    const blocks = h('div', { class: 'ba-blocks' }, step.blocks.map(renderBlock));
+    // QA-103 / QA-107 : les blocs sans élément essentiel (complémentaires, sections vides d'un module hors
+    // orientation) sont regroupés en fin d'étape sous forme compacte, sans masquer aucune donnée.
+    const isMinor = b => !b.essential.length && !b.shortcuts?.length && !DRAFT_SECTIONS[b.sectionId];
+    const main = step.blocks.filter(b => !isMinor(b));
+    const minor = step.blocks.filter(isMinor);
+    const blocks = h('div', { class: 'ba-blocks' }, main.map(b => renderBlock(b)),
+      minor.length ? h('div', { class: 'ba-minor' },
+        h('h3', { class: 'ba-minor-title' }, 'Compléments facultatifs'),
+        minor.map(b => renderBlock(b, { compact: true }))) : null);
     stepWrap.replaceChildren(...[
       breadcrumb(),
       h('h2', { class: 'ba-step-title' }, h('span', { class: 'ba-step-title-num', 'aria-hidden': 'true' }, NUM[stepIdx]), ' ', step.title),

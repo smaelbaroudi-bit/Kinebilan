@@ -307,7 +307,9 @@ function motifEtDouleur(D) {
   const left = [
     checkRow(['douleur', 'raideur', 'faiblesse', 'instabilité', 'post-op', 'post-trauma'], { label: 'Motif :', gap: 7, margin: [0, 0, 0, D.check] }),
     checkRow(['épaule', 'coude', 'poignet / main', 'hanche', 'genou', 'cheville / pied'], { label: 'Zone :', gap: 7, margin: [0, 0, 0, D.check] }),
-    checkRow(['cervical', 'dorsal', 'lombaire', 'autre : …………………'], { label: 'Rachis :', gap: 7 }),
+    checkRow(['cervical', 'dorsal', 'lombaire'], { label: 'Rachis :', gap: 7, margin: [0, 0, 0, D.check] }),
+    // QA-106 : bilans non articulaires
+    checkRow(['neuro', 'respiratoire', 'pelvi-périnéal', 'gériatrie', 'ATM', 'autre : ………'], { label: 'Autre :', gap: 7 }),
     {
       columns: [
         { width: 'auto', stack: [checkRow(['D', 'G', 'bilatéral'], { label: 'Côté :', gap: 7 })], margin: [0, D.row + 1, 0, 0] },

@@ -136,3 +136,12 @@
 @media (prefers-reduced-motion: reduce) {
   .ba-switch-track, .ba-switch-thumb { transition: none; }
 }
+
+/* QA-103 / QA-107 : blocs sans élément essentiel, regroupés et compacts en fin d'étape */
+.ba-minor { display: flex; flex-direction: column; gap: var(--space-2, 8px); margin-top: var(--space-2, 8px); }
+.ba-minor-title { font-size: 0.85rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--color-muted); margin: var(--space-2, 8px) 0 0; }
+.ba-compact:not(.is-open) { flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-2, 8px); padding-top: var(--space-2, 8px); padding-bottom: var(--space-2, 8px); }
+.ba-compact:not(.is-open) .ba-block-head { flex: 1 1 12rem; min-width: 0; }
+.ba-compact:not(.is-open) .ba-block-title { font-size: 0.98rem; }
+.ba-compact:not(.is-open) .ba-empty, .ba-compact:not(.is-open) .ba-fields:empty { display: none; }
+.ba-compact:not(.is-open) .ba-more { margin: 0; }

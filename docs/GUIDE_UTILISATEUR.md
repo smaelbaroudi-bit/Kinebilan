@@ -136,7 +136,7 @@ Touchez **✓ Terminer** quand le bilan est fini. **↺ Rouvrir** le repasse en 
 ## 5. Bilans intermédiaire et final
 
 1. Sur la fiche patient, touchez **+ Nouveau bilan**, choisissez **Bilan intermédiaire** ou **Bilan final**.
-2. Les **modules du bilan précédent sont pré-cochés**.
+2. Les **modules du bilan précédent sont pré-cochés** et, en vue guidée, son **orientation** (zone › articulation › profil › côté) est reprise ; elle reste modifiable par le fil d’Ariane.
 3. Dans chaque section, le bouton **↺ Reprendre les valeurs du bilan précédent (date)** recopie les valeurs
    de la dernière fois. Si la section contient déjà des valeurs, elles sont remplacées (confirmation demandée).
 4. Une section **Traitement effectué et évolution** apparaît uniquement dans les bilans de suivi.

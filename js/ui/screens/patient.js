@@ -96,7 +96,7 @@ export async function renderPatient(container, patientId) {
     const hint = h('p', { class: 'form-hint' });
     const updateHint = () => {
       hint.textContent = type !== 'initial' && last?.modules?.length
-        ? `Les modules du bilan du ${formatDateFR(last.date)} seront pré-cochés (${last.modules.length}).`
+        ? `Les modules du bilan du ${formatDateFR(last.date)} seront pré-cochés (${last.modules.length})${last.orientation ? ', son orientation reprise' : ''}.`
         : '';
     };
     updateHint();
@@ -106,6 +106,9 @@ export async function renderPatient(container, patientId) {
         const bilan = await saveBilan({
           patientId, type, date: dateInput.value || todayISO(),
           modules: type !== 'initial' && last?.modules ? [...last.modules] : [],
+          // V1.1 : un bilan de suivi reprend aussi l'orientation (zone › articulation › profil › côté) du précédent.
+          ...(type !== 'initial' && last?.orientation && typeof last.orientation === 'object'
+            ? { orientation: structuredClone(last.orientation) } : {}),
           data: {}, status: 'brouillon',
         });
         sheet.close();

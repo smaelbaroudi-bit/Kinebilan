@@ -2,7 +2,7 @@
 // CACHE_VERSION = hash of the precached files, written by `node tools/gen-precache.mjs` (run before each release).
 // Update flow (OPT-2): a new worker installs then WAITS; the page shows « Nouvelle version disponible — Recharger »
 // and sends 'SKIP_WAITING' when the user accepts, so one page never mixes modules of two versions.
-const CACHE_VERSION = 'fb8b399c';
+const CACHE_VERSION = 'ea02f4da';
 const CACHE_NAME = `kinebilan-${CACHE_VERSION}`;
 
 const PRECACHE = [

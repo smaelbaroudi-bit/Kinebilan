@@ -3,6 +3,7 @@
 import { formatDateFR, ageFromBirthdate, BILAN_TYPES } from '../utils.js';
 import { okImage } from './images.js';
 import { COLORS, fmtNum, toNumber, isFilled, isVisible, optionLabel, formatSimpleValue } from './format.js';
+import { describeOrientation } from '../schema/adaptive.js';
 import {
   patientName, ctxFor, fmtIndicator, fmtDiff, arrow, flattenText, shortDate, SHORT_TYPES, collectIndicators,
 } from './build.js';
@@ -146,8 +147,11 @@ export function buildSynthesis({ bilan, patient, previousBilans = [], settings =
   const motif = [capLabel('MOTIF ET DIAGNOSTIC MÉDICAL')];
   const dm = clipped('prescription', 'diagnostic_medical', Math.min(L.chars, 200));
   if (dm) motif.push({ ...dm, fontSize: 8, bold: true });
+  const orient = describeOrientation(bilan.orientation);
+  if (orient) motif.push(small([{ text: 'Orientation : ', color: COLORS.muted }, { text: orient, bold: true }]));
   const mo = clipped('prescription', 'motif', Math.min(L.chars, 260));
   if (mo) motif.push({ ...mo, fontSize: 8 });
+  else if (has('prescription', 'motifs')) motif.push(small(plain('prescription', 'motifs')));
   const side0 = affectedSide(bilan, sections, data);
   if (side0) motif.push(small([{ text: 'Côté atteint : ', color: COLORS.muted }, { text: side0 === 'g' ? 'gauche' : side0 === 'd' ? 'droit' : 'bilatéral', bold: true }]));
   if (motif.length === 1) motif.push(small('—', { color: COLORS.faint }));

@@ -24,7 +24,7 @@ const prescription = {
       ['pelvi', 'Troubles pelvi-périnéaux (fuites, post-partum…)'], ['reprise', 'Reprise du sport / du travail'],
       ['prevention', 'Prévention / entretien'], ['autre', 'Autre'],
     ]) },
-    { id: 'motif', type: 'textarea', label: 'Motif de prise en charge', rows: 2, required: true },
+    { id: 'motif', type: 'textarea', label: 'Motif de prise en charge (précisions)', pdfLabel: 'Motif de prise en charge', rows: 2 },
     { id: 'prescripteur', type: 'text', label: 'Prescripteur', placeholder: 'Dr …, spécialité' },
     { id: 'medecin_traitant', type: 'text', label: 'Médecin traitant', placeholder: 'Dr …, commune' },
     { id: 'date_prescription', type: 'date', label: 'Date de prescription' },

@@ -5,6 +5,7 @@ import { backupStatus } from '../../backup.js';
 import { topbar, toast } from './common.js';
 import { openBackupExport } from './settings.js';
 import { openPatientForm } from './patient-form.js';
+import { openPaperSheet } from './fiche-papier-action.js';
 
 const norm = s => (s || '').toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae')
   .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -70,11 +71,16 @@ export async function renderPatients(container) {
         h('p', { class: 'muted' }, 'Créez votre premier patient pour commencer un bilan.'),
         h('button', { type: 'button', class: 'btn btn-primary', onclick: newPatient }, 'Nouveau patient'))];
 
+  // Discret : fiche de bilan imprimable à remplir à la main (1 page A4), sans patient.
+  const paperSheet = h('div', { class: 'paper-sheet-row' },
+    h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: () => openPaperSheet(null),
+      title: 'Bilan imprimable à remplir à la main (1 page A4)' }, 'Fiche papier vierge'));
+
   container.append(
     topbar({ title: 'Patients', subtitle: 'KinéBilan', actions: [
       h('a', { class: 'btn btn-ghost btn-icon', href: '#/reglages', 'aria-label': 'Réglages', title: 'Réglages' }, '⚙'),
     ] }),
-    h('main', { class: 'screen' }, reminder, body),
+    h('main', { class: 'screen' }, reminder, body, paperSheet),
     h('button', { type: 'button', class: 'fab', 'aria-label': 'Nouveau patient', onclick: newPatient }, '+'));
   if (patients.length) renderList();
 }

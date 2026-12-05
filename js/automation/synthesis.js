@@ -392,6 +392,11 @@ function specificPass(A, out) {
 
   // --- Bilan fonctionnel (tronc commun)
   if (filled(get('fonctionnel', 'limitations'))) L.unshift(get('fonctionnel', 'limitations').trim());
+  // V1.1 : activités limitées saisies en puces (bilan adaptatif).
+  const actl = get('fonctionnel', 'activites_limitees');
+  if (Array.isArray(actl) && actl.length) {
+    L.push(`Activités limitées ou douloureuses : ${actl.map(a => lcFirst(optLabel('fonctionnel', 'activites_limitees', a))).join(', ')}`);
+  }
   const perim = get('fonctionnel', 'perimetre_marche');
   if (isNum(perim)) L.push(`Périmètre de marche : ${fr(perim, 0)} m`);
   if (filled(get('fonctionnel', 'marche'))) L.push(`Marche : ${get('fonctionnel', 'marche').trim()}`);
@@ -406,6 +411,7 @@ function specificPass(A, out) {
 
   if (filled(get('fonctionnel', 'restrictions'))) R.unshift(get('fonctionnel', 'restrictions').trim());
   if (get('anamnese', 'arret_travail') === true && !R.some(r => /arr[êe]t de travail/i.test(r))) R.push('Arrêt de travail en cours');
+  if (get('anamnese', 'arret_sport') === true) R.push('Activité sportive interrompue ou réduite');
 }
 
 /**
@@ -493,6 +499,13 @@ export function draftSynthesisText(bilan, ctx = {}) {
   if (isNum(c.ageAns)) head[0] += ` — ${who} de ${c.ageAns} ans`;
   const intro = [sentence(head[0])];
   if (filled(get('prescription', 'motif'))) intro.push(sentence(`Motif de prise en charge : ${get('prescription', 'motif').trim()}`));
+  else {
+    // V1.1 : motifs saisis en puces seulement.
+    const motifs = get('prescription', 'motifs');
+    if (Array.isArray(motifs) && motifs.length) {
+      intro.push(sentence(`Motif de prise en charge : ${motifs.map(m => lcFirst(optLabel('prescription', 'motifs', m))).join(', ')}`));
+    }
+  }
   if (filled(get('prescription', 'diagnostic_medical'))) intro.push(sentence(`Diagnostic médical : ${get('prescription', 'diagnostic_medical').trim()}`));
   if (get('anamnese', 'mode_debut') === 'postop') {
     const d = get('anamnese', 'date_debut');

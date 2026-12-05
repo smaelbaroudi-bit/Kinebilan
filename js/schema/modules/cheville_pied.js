@@ -1,10 +1,41 @@
-import { opts, pairNumbers } from '../helpers.js';
+import { opts, pairNumbers, Q } from '../helpers.js';
 
 export default {
   id: 'cheville_pied',
   title: 'Cheville, pied',
   category: 'Musculo-squelettique',
   sections: [
+    {
+      // V1.1 — Questions propres aux profils cliniques. Imprimées seulement si renseignées.
+      id: 'cheville_pied_interrogatoire',
+      title: 'Cheville, pied — Interrogatoire spécifique',
+      fields: [
+        { id: 'craquement', type: 'bool', label: 'Craquement / sensation de déchirure lors du traumatisme', pdfLabel: 'Craquement' },
+        { id: 'appui_immediat', type: 'bool', label: 'Appui possible immédiatement après le traumatisme', pdfLabel: 'Appui immédiat possible' },
+        { id: 'nb_entorses', type: 'number', label: 'Nombre d\'entorses antérieures (même cheville)', pdfLabel: 'Entorses antérieures', min: 0, max: 100, step: 1 },
+        { id: 'derobements', type: 'radio', label: 'Dérobements / sensation d\'instabilité', pdfLabel: 'Dérobements', options: opts([
+          ['aucun', 'Aucun'], ['rares', 'Rares (< 1 par mois)'], ['frequents', 'Fréquents (≥ 1 par mois)'],
+        ]) },
+        { id: 'contention', type: 'radio', label: 'Contention / orthèse', options: opts([
+          ['aucune', 'Aucune'], ['strapping', 'Strapping / bande'], ['attelle', 'Attelle / chevillère'], ['botte', 'Botte / immobilisation rigide'],
+        ]) },
+        Q.appui(),
+        Q.chargeSport(),
+        { id: 'raideur_matinale', type: 'bool', label: 'Douleur / raideur aux premiers pas (matin, après repos)', pdfLabel: 'Douleur aux premiers pas' },
+        { id: 'localisation_achille', type: 'radio', label: 'Localisation de la douleur achilléenne', pdfLabel: 'Localisation', options: opts([
+          ['corps', 'Corps du tendon (2 à 6 cm de l\'insertion)'], ['insertion', 'Insertion calcanéenne'],
+        ]) },
+        { id: 'fluoroquinolones', type: 'bool', label: 'Traitement récent par fluoroquinolones ou corticoïdes', pdfLabel: 'Fluoroquinolones / corticoïdes' },
+        { id: 'semelles', type: 'bool', label: 'Semelles / talonnettes déjà portées', pdfLabel: 'Semelles' },
+        { id: 'fracture_type', type: 'radio', label: 'Lésion', options: opts([
+          ['malleolaire', 'Fracture malléolaire (uni-, bi-, trimalléolaire)'], ['pilon', 'Fracture du pilon tibial'], ['calcaneum', 'Fracture du calcanéum / talus'],
+          ['metatarse', 'Fracture d\'un métatarsien'], ['tendon', 'Rupture du tendon calcanéen'], ['autre', 'Autre'],
+        ]) },
+        Q.traitementTrauma(),
+        Q.immobilisation(),
+        Q.consolidation(),
+      ],
+    },
     {
       id: 'cheville_amplitudes',
       title: 'Cheville, pied — Amplitudes',

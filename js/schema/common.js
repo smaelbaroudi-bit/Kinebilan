@@ -3,6 +3,9 @@
 // pdfLabel (optionnel) : libellé court destiné au PDF quand `label` est long (aide à la saisie).
 // Option `exclusive: true` (optionnel) sur une case à cocher : choix incompatible avec les autres
 // (ex. « Aucun drapeau rouge retrouvé ») — le formulaire peut décocher les autres cases.
+// V1.1 — Options filtrables (bilan adaptatif, js/schema/adaptive.js) : une option de `checkboxes` peut porter
+// `zones: ['rachis', …]` et/ou `articulations: ['epaule', …]` (ids de js/schema/profiles/index.js). Le moteur ne
+// propose alors l'option que pour ces orientations (plus les options déjà cochées). Option sans étiquette = toujours proposée.
 
 import { opts, pairNumbers } from './helpers.js';
 
@@ -13,6 +16,14 @@ const prescription = {
   fields: [
     { id: 'acces_direct', type: 'bool', label: 'Accès direct (sans prescription médicale)', pdfLabel: 'Accès direct',
       help: 'Accès direct sans prescription (loi Rist du 19 mai 2023, exercice coordonné) : nombre de séances limité, compte rendu adressé au médecin traitant.' },
+    { id: 'motifs', type: 'checkboxes', label: 'Motif(s) de consultation', pdfLabel: 'Motifs', options: opts([
+      ['douleur', 'Douleur'], ['raideur', 'Raideur / perte de mobilité'], ['faiblesse', 'Faiblesse / perte de force'],
+      ['instabilite', 'Instabilité / dérobements'], ['postop', 'Rééducation post-opératoire'],
+      ['post_trauma', 'Suites de traumatisme / fracture / immobilisation'], ['fonction', 'Difficultés fonctionnelles / perte d\'autonomie'],
+      ['chutes', 'Chutes / troubles de l\'équilibre'], ['neuro', 'Déficit neurologique'], ['respiratoire', 'Essoufflement / encombrement'],
+      ['pelvi', 'Troubles pelvi-périnéaux (fuites, post-partum…)'], ['reprise', 'Reprise du sport / du travail'],
+      ['prevention', 'Prévention / entretien'], ['autre', 'Autre'],
+    ]) },
     { id: 'motif', type: 'textarea', label: 'Motif de prise en charge', rows: 2, required: true },
     { id: 'prescripteur', type: 'text', label: 'Prescripteur', placeholder: 'Dr …, spécialité' },
     { id: 'medecin_traitant', type: 'text', label: 'Médecin traitant', placeholder: 'Dr …, commune' },
@@ -68,17 +79,32 @@ const anamnese = {
     { id: 'mode_debut', type: 'radio', label: 'Mode de début', options: opts([
       ['brutal', 'Brutal / traumatique'], ['progressif', 'Progressif / insidieux'], ['postop', 'Post-opératoire'],
     ]) },
+    { id: 'anciennete', type: 'radio', label: 'Ancienneté des symptômes', pdfLabel: 'Ancienneté', options: opts([
+      ['aigu', 'Moins de 6 semaines (aiguë)'], ['subaigu', '6 semaines à 3 mois (subaiguë)'], ['chronique', 'Plus de 3 mois (chronique)'],
+    ]) },
     { id: 'mecanisme', type: 'textarea', label: 'Mécanisme lésionnel / intervention réalisée', pdfLabel: 'Mécanisme / intervention', rows: 2 },
     { id: 'consignes_chir', type: 'textarea', label: 'Consignes chirurgicales (appui, amplitudes autorisées, attelle, délais)', pdfLabel: 'Consignes chirurgicales', rows: 2,
       showIf: { field: 'mode_debut', equals: 'postop' } },
     { id: 'traitements', type: 'textarea', label: 'Traitements en cours', rows: 2, placeholder: 'Antalgiques, AINS, anticoagulants, infiltrations…' },
     { id: 'examens', type: 'textarea', label: 'Examens complémentaires (imagerie, biologie, EMG…)', pdfLabel: 'Examens complémentaires', rows: 2 },
+    { id: 'antecedents', type: 'checkboxes', label: 'Antécédents et terrain', pdfLabel: 'Antécédents (terrain)', options: [
+      { value: 'aucun', label: 'Aucun antécédent notable', exclusive: true },
+      ...opts([
+        ['cardiopathie', 'Cardiopathie / insuffisance cardiaque'], ['hta', 'Hypertension artérielle'], ['diabete', 'Diabète'],
+        ['osteoporose', 'Ostéoporose'], ['cancer', 'Cancer (en cours ou antécédent)'], ['anticoagulants', 'Anticoagulants / antiagrégants'],
+        ['corticoides', 'Corticothérapie prolongée'], ['thrombose', 'Antécédent de phlébite / embolie pulmonaire'],
+        ['respiratoire', 'Pathologie respiratoire chronique (asthme, BPCO)'], ['neuro', 'Pathologie neurologique'],
+        ['rhumatisme', 'Rhumatisme inflammatoire'], ['dysthyroidie', 'Dysthyroïdie'], ['obesite', 'Surpoids / obésité'],
+        ['tabac', 'Tabagisme'], ['chirurgie_zone', 'Chirurgie antérieure de la zone'], ['autre', 'Autre (préciser ci-dessous)'],
+      ]),
+    ] },
     { id: 'atcd_medicaux', type: 'textarea', label: 'Antécédents médicaux', rows: 2 },
     { id: 'atcd_chirurgicaux', type: 'textarea', label: 'Antécédents chirurgicaux et traumatiques', pdfLabel: 'Antécédents chirurgicaux', rows: 2 },
     { id: 'reeducation_ant', type: 'textarea', label: 'Rééducations antérieures', rows: 2 },
     { id: 'info_vie', type: 'info', text: 'Contexte de vie' },
     { id: 'profession', type: 'text', label: 'Profession / situation professionnelle', pdfLabel: 'Profession' },
     { id: 'arret_travail', type: 'bool', label: 'Arrêt de travail en cours' },
+    { id: 'arret_sport', type: 'bool', label: 'Activité sportive interrompue ou réduite', pdfLabel: 'Sport interrompu / réduit' },
     { id: 'activite_physique', type: 'textarea', label: 'Activités physiques et sportives (type, fréquence, niveau)', pdfLabel: 'Activités sportives', rows: 2 },
     { id: 'loisirs', type: 'text', label: 'Loisirs' },
     { id: 'lateralite', type: 'radio', label: 'Latéralité', options: opts([['droitier', 'Droitier'], ['gaucher', 'Gaucher'], ['ambidextre', 'Ambidextre']]) },
@@ -112,7 +138,14 @@ const drapeaux = {
       ['thoracique', 'Douleur thoracique, dyspnée inexpliquée'],
       ['vasculaire', 'Signes vasculaires (TVP : mollet chaud, douloureux, œdème unilatéral)'],
       ['cervical', 'Signes vertébro-basilaires / myélopathie (vertiges, diplopie, dysarthrie, dysphagie, drop attacks, troubles de la marche)'],
-    ])] },
+    ]),
+      // V1.1 — options propres à une orientation (proposées seulement pour celle-ci, voir l'en-tête du fichier).
+      { value: 'rachis_deformation', label: 'Déformation structurale importante et récente du rachis', zones: ['rachis'] },
+      { value: 'rachis_inflammatoire', label: 'Rachialgie d\'horaire inflammatoire (réveils en 2e partie de nuit, raideur matinale > 30 min, sujet jeune)', zones: ['rachis'] },
+      { value: 'rachis_dorsale', label: 'Douleur dorsale (thoracique) non mécanique ou associée à une douleur thoracique', zones: ['rachis'], articulations: ['dorsal'] },
+      { value: 'cervical_trauma', label: 'Traumatisme cervical à haut risque (≥ 65 ans, mécanisme dangereux, paresthésies des extrémités — règle canadienne)', articulations: ['cervical'] },
+      { value: 'impotence_trauma', label: 'Impotence fonctionnelle totale ou déformation après un traumatisme (fracture, luxation à éliminer)', zones: ['membre_sup', 'membre_inf'] },
+    ] },
     { id: 'conduite', type: 'textarea', label: 'Conduite tenue (réorientation, contact du médecin…)', pdfLabel: 'Conduite tenue', rows: 2,
       showIf: { field: 'rouges', notEmpty: true } },
     { id: 'jaunes', type: 'checkboxes', label: 'Drapeaux jaunes (facteurs psychosociaux)', pdfLabel: 'Drapeaux jaunes', options: [
@@ -194,11 +227,54 @@ const observation = {
   ],
 };
 
+// V1.1 — Activités limitées en puces, étiquetées par zone / articulation (le moteur adaptatif ne propose que
+// les activités pertinentes ; « Travail » , « Sport » et « Autre » sont toujours proposées).
+const MS = 'membre_sup';
+const MI = 'membre_inf';
+const act = (value, label, zones = [], articulations = []) => ({ value, label,
+  ...(zones.length ? { zones } : {}), ...(articulations.length ? { articulations } : {}) });
+const ACTIVITES = [
+  act('travail', 'Activité professionnelle habituelle'),
+  act('sport', 'Activité sportive habituelle'),
+  act('porter', 'Porter un objet (sac, courses, enfant)', [MS, 'rachis'], ['geriatrie']),
+  act('charges', 'Soulever / porter des charges lourdes', [MS, MI, 'rachis'], ['perineologie']),
+  act('habiller', 'S\'habiller', [MS], ['hanche', 'lombaire', 'geriatrie', 'neuro']),
+  act('chaussage', 'Mettre ses chaussettes / chaussures', [MI], ['lombaire', 'geriatrie', 'neuro']),
+  act('coiffer', 'Se coiffer / se laver les cheveux', [], ['epaule', 'coude']),
+  act('bras_leves', 'Attraper en hauteur / travailler bras levés', [], ['epaule', 'cervical']),
+  act('main_dos', 'Mettre la main dans le dos (habillage, toilette)', [], ['epaule']),
+  act('dormir_cote', 'Dormir sur le côté atteint', [MS], ['hanche']),
+  act('prehension', 'Saisir, serrer, ouvrir un bocal, tourner une clé', [], ['coude', 'poignet_main', 'neuro']),
+  act('ecrire', 'Écrire / clavier, souris, téléphone', [], ['coude', 'poignet_main', 'cervical', 'neuro']),
+  act('appui_main', 'Prendre appui sur la main (se relever, pompes)', [], ['coude', 'poignet_main', 'epaule']),
+  act('ecran', 'Travail sur écran / tête penchée', [], ['cervical', 'dorsal']),
+  act('tourner_tete', 'Tourner la tête (conduite, marche arrière)', [], ['cervical']),
+  act('conduire', 'Conduire', [MI, 'rachis'], ['epaule']),
+  act('marcher', 'Marcher (distance, terrain irrégulier)', [MI], ['lombaire', 'geriatrie', 'neuro', 'respiratoire']),
+  act('escaliers', 'Monter / descendre les escaliers', [MI], ['lombaire', 'geriatrie', 'neuro', 'respiratoire']),
+  act('accroupir', 'S\'accroupir / se mettre à genoux', [MI], ['lombaire']),
+  act('courir', 'Courir / sauter', [MI], ['lombaire', 'perineologie']),
+  act('pivot', 'Pivoter / changer de direction', [], ['genou', 'cheville_pied']),
+  act('station_debout', 'Rester debout longtemps', [MI, 'rachis'], ['perineologie']),
+  act('assis', 'Rester assis longtemps', ['rachis'], ['hanche', 'genou']),
+  act('pencher', 'Se pencher en avant / ramasser un objet au sol', ['rachis'], ['hanche', 'geriatrie']),
+  act('se_lever', 'Se lever d\'une chaise / sortir du lit', [MI, 'rachis'], ['geriatrie', 'neuro']),
+  act('transferts', 'Transferts (lit, fauteuil, relevé du sol)', [], ['geriatrie', 'neuro']),
+  act('toilette', 'Toilette / douche', [], ['epaule', 'geriatrie', 'neuro']),
+  act('menage', 'Tâches ménagères / jardinage', [MS, 'rachis'], ['geriatrie', 'respiratoire']),
+  act('effort', 'Efforts physiques (essoufflement à la montée, marche rapide)', [], ['respiratoire']),
+  act('mastiquer', 'Mastiquer, croquer, ouvrir grand la bouche', [], ['atm']),
+  act('parler', 'Parler longtemps / chanter', [], ['atm', 'respiratoire']),
+  act('rapports', 'Rapports sexuels', [], ['perineologie']),
+  act('autre', 'Autre (préciser ci-dessous)'),
+];
+
 const fonctionnel = {
   id: 'fonctionnel',
   title: 'Bilan fonctionnel',
   position: 'start',
   fields: [
+    { id: 'activites_limitees', type: 'checkboxes', label: 'Activités limitées ou douloureuses', pdfLabel: 'Activités limitées', options: ACTIVITES },
     { id: 'limitations', type: 'textarea', label: 'Limitations d\'activités (AVQ, transferts, habillage, toilette, préhension…)', pdfLabel: 'Limitations d\'activités', rows: 3 },
     { id: 'gestes_professionnels', type: 'textarea', label: 'Gestes de la vie professionnelle (postes, gestes limités ou douloureux)', pdfLabel: 'Gestes professionnels', rows: 2 },
     { id: 'restrictions', type: 'textarea', label: 'Restrictions de participation (travail, loisirs, sport, vie sociale)', pdfLabel: 'Restrictions de participation', rows: 2 },

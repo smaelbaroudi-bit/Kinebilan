@@ -381,6 +381,8 @@ input, select, textarea { font-size: 16px; }
 .info-row dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 380px) { .info-row { grid-template-columns: 1fr; gap: 0; } }
 .bilan-item { padding-right: var(--space-1); }
+.patient-card-actions { margin-top: var(--space-3); }
+.paper-sheet-row { display: flex; justify-content: center; margin-top: var(--space-4); }
 
 /* ---------- Settings ---------- */
 .logo-preview {

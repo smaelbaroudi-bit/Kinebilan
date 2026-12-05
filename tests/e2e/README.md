@@ -17,3 +17,8 @@ bilan type (`out/t10-touchers.json`) et enregistre des captures 360×740 de chaq
 (pages entières : `out/t10-*-page.png`). Lancer seul : servir le dépôt (`python3 -m http.server 8765`) puis `node t10-adaptatif.js`.
 
 **Limites :** ces scripts ne remplacent pas la check-list sur vrais téléphones (`docs/CHECKLIST_TELEPHONE.md`).
+
+**Fiche papier (V1.1) :** `t9-fiche-papier.js` (fiche vierge et pré-remplie, noms et réglages très longs, logo ;
+vérifie le nom du fichier téléchargé et « 1 page »). À lancer sur la version courante, servie par exemple avec
+`python3 -m http.server 8765 --bind 127.0.0.1` à la racine du dépôt, puis `node tests/e2e/t9-fiche-papier.js`.
+Le nombre de pages est aussi vérifié sans navigateur par `node tests/run.mjs` (rendu pdfmake réel sous Node).

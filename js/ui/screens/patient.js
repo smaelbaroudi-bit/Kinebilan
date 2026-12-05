@@ -5,6 +5,7 @@ import { topbar, toast, confirmDialog, openSheet, field } from './common.js';
 import { openPatientForm } from './patient-form.js';
 import { openBilanPdf } from './pdf.js';
 import { openProgrammePdf } from './programme-pdf-action.js';
+import { openPaperSheet } from './fiche-papier-action.js';
 
 const SEXE = { F: 'Femme', M: 'Homme', autre: 'Autre' };
 const STATUS = { brouillon: 'Brouillon', termine: 'Terminé' };
@@ -40,7 +41,10 @@ export async function renderPatient(container, patientId) {
       info('Téléphone', patient.telephone ? h('a', { class: 'tel-link', href: `tel:${patient.telephone.replace(/\s/g, '')}` }, patient.telephone) : ''),
       info('Profession', patient.profession),
       info('Médecin prescripteur', patient.medecinPrescripteur),
-      info('Notes', patient.notes)));
+      info('Notes', patient.notes)),
+    h('div', { class: 'row-actions patient-card-actions' },
+      h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: () => openPaperSheet(patient),
+        title: 'Bilan imprimable à remplir à la main (1 page A4), identité déjà remplie' }, 'Fiche papier pré-remplie')));
 
   const nbEx = b => b.programme?.items?.length || 0;
   const bilanItem = b => h('li', { class: 'list-item bilan-item' },

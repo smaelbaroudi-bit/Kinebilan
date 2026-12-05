@@ -41,7 +41,7 @@ et garde toutes les données **uniquement sur le téléphone** : pas de serveur,
 | [Rapports](docs/rapports/) | Projet | Sécurité, NGAP, trames de bilan, recette QA, optimisation |
 
 Des PDF d'exemple (patients **fictifs**) sont dans `docs/` : `exemple-bilan.pdf`, `exemple-synthese-initial.pdf`,
-`exemple-synthese-final.pdf`, `exemple-programme.pdf`.
+`exemple-synthese-final.pdf`, `exemple-programme.pdf`, `exemple-fiche-papier-vierge.pdf`, `exemple-fiche-papier-preremplie.pdf`.
 
 ## Développement local
 

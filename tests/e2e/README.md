@@ -14,6 +14,6 @@ Les scripts t1 à t8 testent l'éditeur V1 et passent donc par `/complet` (`L.to
 la fiche patient). `t9-adaptatif.js` teste l'éditeur guidé (orientation Épaule › tendinopathie › D, raccourcis,
 réorientation vers le genou sans perte de données, vue complète, PDF), affiche le nombre de touchers / saisies d'un
 bilan type (`out/t9-touchers.json`) et enregistre des captures 360×740 de chaque étape dans `captures-v1.1/`
-(`*-page.png` : page entière). Lancer seul : servir le dépôt (`python3 -m http.server 8765`) puis `node t9-adaptatif.js`.
+(pages entières : `out/t9-*-page.png`). Lancer seul : servir le dépôt (`python3 -m http.server 8765`) puis `node t9-adaptatif.js`.
 
 **Limites :** ces scripts ne remplacent pas la check-list sur vrais téléphones (`docs/CHECKLIST_TELEPHONE.md`).

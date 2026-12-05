@@ -29,7 +29,7 @@ const getBilan = (page, id) => idb(page, 'bilans', id);
 async function capture(page, name) {
   await page.waitForTimeout(250);
   await page.screenshot({ path: path.join(CAP, name + '.png') });
-  await page.screenshot({ path: path.join(CAP, name + '-page.png'), fullPage: true });
+  await page.screenshot({ path: path.join(L.OUT, 't9-' + name + '-page.png'), fullPage: true });
 }
 async function stepAudit(page, label) {
   const a = await audit(page);

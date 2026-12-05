@@ -16,18 +16,20 @@ function parseRoute() {
   const parts = hash.split('/').filter(Boolean).map(decodeURIComponent);
   if (parts.length === 0) return { name: 'patients' };
   if (parts[0] === 'patient' && parts[1]) return { name: 'patient', id: parts[1] };
+  if (parts[0] === 'bilan' && parts[1] && parts[2] === 'complet') return { name: 'bilan-complet', id: parts[1] };
   if (parts[0] === 'bilan' && parts[1]) return { name: 'bilan', id: parts[1] };
   if (parts[0] === 'programme' && parts[1]) return { name: 'programme', id: parts[1] };
   if (parts[0] === 'reglages') return { name: 'settings' };
   return { name: 'notfound' };
 }
 
-async function renderBilan(container, bilanId) {
+// #/bilan/:id -> guided editor (bilan-adaptive.js) ; #/bilan/:id/complet -> full editor (bilan-editor.js, V1).
+async function renderBilan(container, bilanId, { full = false } = {}) {
   const bilan = await getBilan(bilanId);
   const exitTo = bilan ? `#/patient/${encodeURIComponent(bilan.patientId)}` : '#/';
   let mod;
   try {
-    mod = await import('./ui/bilan-editor.js');
+    mod = await import(full ? './ui/bilan-editor.js' : './ui/bilan-adaptive.js');
   } catch (err) {
     console.error(err);
     container.replaceChildren(h('div', { class: 'screen' },
@@ -36,14 +38,26 @@ async function renderBilan(container, bilanId) {
         h('a', { class: 'btn btn-primary', href: exitTo }, 'Retour'))));
     return;
   }
-  await mod.renderBilanEditor(container, {
+  const options = {
     bilanId,
     onExit: async () => {
       const b = await getBilan(bilanId);
       location.hash = b ? `#/patient/${encodeURIComponent(b.patientId)}` : '#/';
     },
     onPdf: id => chooseBilanPdf(id || bilanId),
-  });
+  };
+  if (full) {
+    await mod.renderBilanEditor(container, { ...options, onGuidedView: id => { location.hash = `#/bilan/${encodeURIComponent(id || bilanId)}`; } });
+  } else {
+    await mod.renderBilanAdaptive(container, { ...options, onFullView: id => { location.hash = `#/bilan/${encodeURIComponent(id || bilanId)}/complet`; } });
+  }
+}
+
+/** Editor the user came from (guided by default). */
+async function bilanHash(bilanId) {
+  let view = '';
+  try { view = (await import('./ui/bilan-session.js')).lastView(bilanId); } catch { /* ignore */ }
+  return `#/bilan/${encodeURIComponent(bilanId)}${view === 'complet' ? '/complet' : ''}`;
 }
 
 async function renderProgramme(container, bilanId) {
@@ -55,12 +69,12 @@ async function renderProgramme(container, bilanId) {
     container.replaceChildren(h('div', { class: 'screen' },
       h('div', { class: 'empty-state' },
         h('p', {}, "Impossible de charger le programme d'exercices."),
-        h('a', { class: 'btn btn-primary', href: `#/bilan/${encodeURIComponent(bilanId)}` }, 'Retour au bilan'))));
+        h('a', { class: 'btn btn-primary', href: await bilanHash(bilanId) }, 'Retour au bilan'))));
     return;
   }
   await mod.renderProgrammeEditor(container, {
     bilanId,
-    onExit: () => { location.hash = `#/bilan/${encodeURIComponent(bilanId)}`; },
+    onExit: async () => { location.hash = await bilanHash(bilanId); },
     onPdf: id => openProgrammePdf(id || bilanId),
   });
 }
@@ -77,6 +91,7 @@ async function router() {
       case 'patients': await renderPatients(container); break;
       case 'patient': await renderPatient(container, route.id); break;
       case 'bilan': await renderBilan(container, route.id); break;
+      case 'bilan-complet': await renderBilan(container, route.id, { full: true }); break;
       case 'programme': await renderProgramme(container, route.id); break;
       case 'settings': await renderSettings(container); break;
       default:

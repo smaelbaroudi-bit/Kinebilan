@@ -156,8 +156,14 @@ function safeInterpret(fn, value, ctx) {
   try { return fn(value, ctx) || ''; } catch (e) { console.warn('interpret()', e); return ''; }
 }
 
-function sidesOf(field) {
-  return field.bilateral ? [{ key: 'g', label: 'G' }, { key: 'd', label: 'D' }] : [{ key: 'v', label: 'Valeur' }];
+/** Columns of a rom / mmt / tests field. `field.onlySides` (subset of ['g','d'], guided editor) hides the other side;
+ *  the stored value keeps its format ({ g?, d?, v? }) and values of a hidden side are left untouched. */
+export function sidesOf(field) {
+  if (!field.bilateral) return [{ key: 'v', label: 'Valeur' }];
+  const both = [{ key: 'g', label: 'G' }, { key: 'd', label: 'D' }];
+  if (!Array.isArray(field.onlySides)) return both;
+  const only = both.filter(s => field.onlySides.includes(s.key));
+  return only.length ? only : both;
 }
 
 /** Immutable update of nested {rowId: {side: val}} objects. */

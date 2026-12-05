@@ -1,12 +1,11 @@
-// Bilan editor screen — header, modules, accordion sections, autosave.
-import { h, ageFromBirthdate, formatDateFR, BILAN_TYPES } from '../utils.js';
-import { getBilan, getPatient, saveBilan, getBilans } from '../db.js';
+// Full bilan editor (« Vue complète », route #/bilan/:id/complet) — header, modules, accordion sections.
+// Loading, autosave and emergency drafts: js/ui/bilan-session.js (shared with the guided editor).
+import { h, formatDateFR, BILAN_TYPES } from '../utils.js';
 import { getSectionsForBilan, MODULES } from '../schema/index.js';
 import { renderSection, countFilled, isFilled } from './form-renderer.js';
 import { toast, confirmDialog } from './screens/common.js';
-import { writeDraft, clearDraft, takeNewerDraft, addFlushHook } from './screens/common.js';
+import { openBilanSession, rememberView } from './bilan-session.js';
 
-const SAVE_DELAY = 600;
 const MODULE_CATEGORIES = ['Musculo-squelettique', 'Gériatrie', 'Neurologique', 'Respiratoire'];
 // Sections offering an automatic draft (js/automation/synthesis.js): sectionId -> fieldIds filled.
 const DRAFT_SECTIONS = {
@@ -19,112 +18,25 @@ async function loadOptional(path) {
   try { return await import(path); } catch (err) { console.warn('Module indisponible :', path, err); return null; }
 }
 
-export async function renderBilanEditor(container, { bilanId, onExit, onPdf } = {}) {
+export async function renderBilanEditor(container, { bilanId, onExit, onPdf, onGuidedView } = {}) {
   container.replaceChildren(h('div', { class: 'be-loading' }, 'Chargement du bilan…'));
 
-  let bilan, patient;
-  try {
-    bilan = await getBilan(bilanId);
-    patient = bilan ? await getPatient(bilan.patientId) : null;
-  } catch (e) {
-    console.error(e);
-  }
-  if (!bilan) {
+  const session = await openBilanSession(bilanId);
+  if (!session) {
     container.replaceChildren(h('div', { class: 'be-error card' },
       h('p', {}, 'Bilan introuvable.'),
       h('button', { type: 'button', class: 'btn btn-primary', onclick: () => onExit && onExit() }, 'Retour')));
     return;
   }
-  patient = patient || { nom: '', prenom: '', dateNaissance: '' };
-  bilan = { modules: [], data: {}, status: 'brouillon', type: 'initial', ...bilan };
-  bilan.data = bilan.data || {};
-  bilan.modules = Array.isArray(bilan.modules) ? bilan.modules : [];
+  const { patient, ctx, saveStatus } = session;
+  rememberView(session.bilan.id, 'complet');
+  const update = (patch) => session.update(patch);
+  session.onUpdate(() => refreshAlerts());
 
-  // QA-008: re-apply an emergency draft written on pagehide if it is newer than the stored bilan.
-  const draftKey = 'bilan:' + bilan.id;
-  const recovered = takeNewerDraft(draftKey, bilan.updatedAt);
-  if (recovered && recovered.id === bilan.id) {
-    bilan = { ...bilan, ...recovered, id: bilan.id, patientId: bilan.patientId, programme: bilan.programme,
-      data: recovered.data || bilan.data, modules: Array.isArray(recovered.modules) ? recovered.modules : bilan.modules };
-  }
-
-  let allBilans = [];
-  try { allBilans = (await getBilans(bilan.patientId)) || []; } catch (e) { console.warn('getBilans', e); }
-
-  // Shared ctx, mutated in place so live interpretations see the current state.
-  const ctx = { patient, ageAns: null, bilan };
-  const syncCtx = () => { ctx.bilan = bilan; ctx.ageAns = ageFromBirthdate(patient.dateNaissance, bilan.date || undefined); };
-  syncCtx();
-
-  // ---------- autosave ----------
-  let dirty = false, timer = null, chain = Promise.resolve(), alive = true, inFlight = 0;
-  const saveStatus = h('span', { class: 'be-save', 'aria-live': 'polite' });
-  const setSaveStatus = (state) => {
-    saveStatus.dataset.state = state;
-    saveStatus.textContent = { saved: 'Enregistré ✓', pending: 'Modifié…', saving: 'Enregistrement…', error: 'Erreur d’enregistrement' }[state];
-  };
-  setSaveStatus('saved');
-
-  function persist() {
-    dirty = false;
-    const snapshot = bilan;
-    setSaveStatus('saving');
-    inFlight++;
-    // The programme editor owns `programme`: keep the latest stored version.
-    chain = chain.then(async () => {
-      const stored = await getBilan(snapshot.id).catch(() => null);
-      return saveBilan(stored && 'programme' in stored ? { ...snapshot, programme: stored.programme } : snapshot);
-    }).then(saved => {
-      inFlight--;
-      if (saved) bilan = { ...bilan, createdAt: saved.createdAt, updatedAt: saved.updatedAt, id: saved.id };
-      syncCtx();
-      if (!dirty && !timer) { setSaveStatus('saved'); if (!inFlight) clearDraft(draftKey); }
-    }).catch(err => {
-      inFlight--;
-      console.error('saveBilan', err);
-      dirty = true;
-      setSaveStatus('error');
-    });
-    return chain;
-  }
-  function scheduleSave() {
-    dirty = true;
-    setSaveStatus('pending');
-    clearTimeout(timer);
-    timer = setTimeout(() => { timer = null; persist(); }, SAVE_DELAY);
-  }
-  async function flush() {
-    if (timer) { clearTimeout(timer); timer = null; }
-    if (dirty) persist();
-    await chain;
-  }
-  function update(patch) {
-    bilan = { ...bilan, ...patch };
-    syncCtx();
-    scheduleSave();
-    refreshAlerts();
-  }
-
-  // Synchronous emergency copy: the async IndexedDB write may not finish before the page dies.
-  const saveDraftNow = () => {
-    if (dirty || timer || inFlight) { const { programme, ...rest } = bilan; writeDraft(draftKey, rest); }
-  };
-  const onVisibility = () => {
-    if (!root.isConnected) return cleanup();
-    if (document.visibilityState === 'hidden') { saveDraftNow(); flush(); }
-  };
-  const onPageHide = () => { if (root.isConnected) { saveDraftNow(); flush(); } };
-  document.addEventListener('visibilitychange', onVisibility);
-  window.addEventListener('pagehide', onPageHide);
-  const removeFlushHook = addFlushHook(async () => { saveDraftNow(); await flush(); });
-  function cleanup() {
-    if (!alive) return;
-    alive = false;
-    removeFlushHook();
-    document.removeEventListener('visibilitychange', onVisibility);
-    window.removeEventListener('pagehide', onPageHide);
-    closeToc();
-  }
+  session.attach(() => root.isConnected);
+  session.onCleanup(() => closeToc());
+  const flush = () => session.flush();
+  const cleanup = () => session.cleanup();
   async function exit() {
     await flush();
     cleanup();
@@ -132,12 +44,18 @@ export async function renderBilanEditor(container, { bilanId, onExit, onPdf } = 
   }
   async function pdf() {
     await flush();
-    if (onPdf) onPdf(bilan.id);
+    if (onPdf) onPdf(session.bilan.id);
   }
   async function openProgramme() {
     await flush();
     cleanup();
-    location.hash = `#/programme/${encodeURIComponent(bilan.id)}`;
+    location.hash = `#/programme/${encodeURIComponent(session.bilan.id)}`;
+  }
+  async function guidedView() {
+    await flush();
+    cleanup();
+    if (onGuidedView) onGuidedView(session.bilan.id);
+    else location.hash = `#/bilan/${encodeURIComponent(session.bilan.id)}`;
   }
 
   // ---------- red flags (js/automation/alerts.js) ----------
@@ -149,7 +67,7 @@ export async function renderBilanEditor(container, { bilanId, onExit, onPdf } = 
   function refreshAlerts() {
     let flags = [];
     if (typeof alertsMod?.detectRedFlags === 'function') {
-      try { flags = alertsMod.detectRedFlags(bilan) || []; } catch (e) { console.warn('detectRedFlags', e); }
+      try { flags = alertsMod.detectRedFlags(session.bilan) || []; } catch (e) { console.warn('detectRedFlags', e); }
     }
     const key = JSON.stringify(flags.map(f => [f.label, f.sectionId]));
     if (key === lastAlertKey) return;
@@ -180,14 +98,14 @@ export async function renderBilanEditor(container, { bilanId, onExit, onPdf } = 
     try {
       synthMod = synthMod || await import('../automation/synthesis.js');
       draft = sid === 'conclusion'
-        ? { conclusion: synthMod.draftSynthesisText(bilan, ctx) || '' }
-        : (synthMod.draftDiagnostic(bilan, ctx) || {});
+        ? { conclusion: synthMod.draftSynthesisText(session.bilan, ctx) || '' }
+        : (synthMod.draftDiagnostic(session.bilan, ctx) || {});
     } catch (err) {
       console.error('synthesis', err);
       toast('Brouillon automatique indisponible.', 'error');
       return;
     }
-    const cur = bilan.data[sid] || {};
+    const cur = session.bilan.data[sid] || {};
     const ids = DRAFT_SECTIONS[sid].filter(id => typeof draft[id] === 'string' && draft[id].trim());
     if (!ids.length) { toast('Pas assez de données saisies pour proposer un brouillon.', 'warning'); return; }
     const isEmpty = id => !String(cur[id] ?? '').trim();
@@ -205,7 +123,7 @@ export async function renderBilanEditor(container, { bilanId, onExit, onPdf } = 
     const next = { ...cur };
     for (const id of targets) next[id] = draft[id].trim();
     drafted[sid] = new Set([...(drafted[sid] || []), ...targets]);
-    update({ data: { ...bilan.data, [sid]: next } });
+    update({ data: { ...session.bilan.data, [sid]: next } });
     renderBody(entry);
     refreshBadge(entry);
     toast(`Brouillon proposé (${targets.length} champ${targets.length > 1 ? 's' : ''}) — à relire`, 'success');
@@ -220,14 +138,7 @@ export async function renderBilanEditor(container, { bilanId, onExit, onPdf } = 
         : 'Rédigé à partir des données saisies ; ne remplit que les champs vides.'));
   }
 
-  // ---------- previous bilan ----------
-  function previousBilan() {
-    if (bilan.type === 'initial') return null;
-    const key = b => `${b.date || ''}|${b.createdAt || ''}`;
-    const cur = key(bilan);
-    const prev = allBilans.filter(b => b.id !== bilan.id && key(b) < cur);
-    return prev.length ? prev[prev.length - 1] : null;
-  }
+  const previousBilan = () => session.previousBilan();
 
   // ---------- header ----------
   const fullName = [String(patient.nom || '').toUpperCase(), patient.prenom].filter(Boolean).join(' ') || 'Patient';
@@ -239,13 +150,13 @@ export async function renderBilanEditor(container, { bilanId, onExit, onPdf } = 
     class: 'f-input be-type', 'aria-label': 'Type de bilan',
     onchange: (e) => { update({ type: e.target.value }); renderSections(); },
   }, Object.entries(BILAN_TYPES).map(([v, l]) => h('option', { value: v }, l)));
-  typeSelect.value = bilan.type;
+  typeSelect.value = session.bilan.type;
 
   const dateInput = h('input', {
-    type: 'date', class: 'f-input be-date', 'aria-label': 'Date du bilan', value: bilan.date || '',
+    type: 'date', class: 'f-input be-date', 'aria-label': 'Date du bilan', value: session.bilan.date || '',
     onchange: (e) => {
       if (!e.target.value) { // QA-010: the date is mandatory (lists, comparisons, file names)
-        e.target.value = bilan.date || '';
+        e.target.value = session.bilan.date || '';
         toast('La date du bilan est obligatoire.', 'warning');
         return;
       }
@@ -255,9 +166,9 @@ export async function renderBilanEditor(container, { bilanId, onExit, onPdf } = 
 
   const statusBadge = h('span', { class: 'be-status' });
   const refreshStatus = () => {
-    const done = bilan.status === 'termine';
+    const done = session.bilan.status === 'termine';
     statusBadge.textContent = done ? 'Terminé' : 'Brouillon';
-    statusBadge.dataset.status = bilan.status;
+    statusBadge.dataset.status = session.bilan.status;
     statusBtn.textContent = done ? '↺ Rouvrir' : '✓ Terminer';
     statusBtn.title = done ? 'Repasser en brouillon' : 'Marquer comme terminé';
     statusBtn.setAttribute('aria-label', statusBtn.title);
@@ -271,7 +182,9 @@ export async function renderBilanEditor(container, { bilanId, onExit, onPdf } = 
         h('div', { class: 'be-meta' }, statusBadge, alertChip, saveStatus)),
       h('button', { type: 'button', class: 'btn btn-ghost be-toc-btn', 'aria-label': 'Sommaire', onclick: () => openToc() }, '☰'),
       h('button', { type: 'button', class: 'btn btn-primary be-pdf-btn', onclick: pdf }, 'PDF')),
-    h('div', { class: 'be-header-row be-header-fields' }, typeSelect, dateInput));
+    h('div', { class: 'be-header-row be-header-fields' }, typeSelect, dateInput,
+      h('button', { type: 'button', class: 'btn be-view-btn', onclick: guidedView,
+        title: 'Passer en vue guidée (étapes)', 'aria-label': 'Passer en vue guidée' }, 'Vue guidée')));
 
   // ---------- modules ----------
   const modulesBody = h('div', { class: 'be-modules-body' });
@@ -279,17 +192,17 @@ export async function renderBilanEditor(container, { bilanId, onExit, onPdf } = 
 
   function moduleHasData(mod) {
     return (mod.sections || []).some(s => {
-      const vals = bilan.data[s.id] || {};
+      const vals = session.bilan.data[s.id] || {};
       return (s.fields || []).some(f => isFilled(f, vals[f.id]));
     });
   }
   function toggleModule(mod) {
-    const active = bilan.modules.includes(mod.id);
+    const active = session.bilan.modules.includes(mod.id);
     if (active && moduleHasData(mod)
       && !confirm(`Désactiver le module « ${mod.title} » ?\nLes données saisies sont conservées mais ne seront plus affichées ni imprimées.`)) {
       return;
     }
-    update({ modules: active ? bilan.modules.filter(id => id !== mod.id) : [...bilan.modules, mod.id] });
+    update({ modules: active ? session.bilan.modules.filter(id => id !== mod.id) : [...bilan.modules, mod.id] });
     renderModules();
     renderSections();
   }
@@ -302,14 +215,14 @@ export async function renderBilanEditor(container, { bilanId, onExit, onPdf } = 
       return h('div', { class: 'be-mod-group' },
         h('div', { class: 'be-mod-cat' }, cat),
         h('div', { class: 'f-chips' }, mods.map(m => {
-          const on = bilan.modules.includes(m.id);
+          const on = session.bilan.modules.includes(m.id);
           return h('button', {
             type: 'button', class: `chip f-chip${on ? ' is-on' : ''}`, 'aria-pressed': String(on),
             onclick: () => toggleModule(m),
           }, on ? '✓ ' : '+ ', m.title);
         })));
     }).filter(Boolean));
-    const n = bilan.modules.filter(id => (MODULES || []).some(m => m.id === id)).length;
+    const n = session.bilan.modules.filter(id => (MODULES || []).some(m => m.id === id)).length;
     modulesCount.textContent = n ? `${n} actif${n > 1 ? 's' : ''}` : 'aucun';
   }
 
@@ -329,13 +242,13 @@ export async function renderBilanEditor(container, { bilanId, onExit, onPdf } = 
 
   function orderedSections() {
     let list = [];
-    try { list = getSectionsForBilan(bilan) || []; } catch (e) { console.error('getSectionsForBilan', e); }
+    try { list = getSectionsForBilan(session.bilan) || []; } catch (e) { console.error('getSectionsForBilan', e); }
     // Stable: keep schema order but ensure 'end' sections are last.
     return [...list.filter(s => s.position !== 'end'), ...list.filter(s => s.position === 'end')];
   }
 
   function refreshBadge(entry) {
-    const { filled, total } = countFilled(entry.section, bilan.data[entry.section.id] || {});
+    const { filled, total } = countFilled(entry.section, session.bilan.data[entry.section.id] || {});
     entry.badge.textContent = total ? `${filled}/${total}` : '';
     entry.badge.classList.toggle('is-done', total > 0 && filled === total);
     entry.badge.classList.toggle('is-some', filled > 0 && filled < total);
@@ -347,9 +260,9 @@ export async function renderBilanEditor(container, { bilanId, onExit, onPdf } = 
     const prev = previousBilan();
     const prevVals = prev?.data?.[section.id];
     const hasPrev = prevVals && Object.keys(prevVals).length > 0;
-    const form = renderSection(section, bilan.data[section.id] || {}, (fieldId, value) => {
-      const cur = bilan.data[section.id] || {};
-      update({ data: { ...bilan.data, [section.id]: { ...cur, [fieldId]: value } } });
+    const form = renderSection(section, session.bilan.data[section.id] || {}, (fieldId, value) => {
+      const cur = session.bilan.data[section.id] || {};
+      update({ data: { ...session.bilan.data, [section.id]: { ...cur, [fieldId]: value } } });
       refreshBadge(entry);
       if (drafted[section.id]?.delete(fieldId)) {
         const el = form.querySelector(`[data-field-id="${fieldId}"]`);
@@ -369,12 +282,12 @@ export async function renderBilanEditor(container, { bilanId, onExit, onPdf } = 
       children.unshift(h('div', { class: 'be-prev' },
         h('button', {
           type: 'button', class: 'btn btn-ghost be-prev-btn', onclick: () => {
-            const has = Object.keys(bilan.data[section.id] || {}).length > 0;
+            const has = Object.keys(session.bilan.data[section.id] || {}).length > 0;
             const msg = `Reprendre les valeurs du bilan du ${formatDateFR(prev.date)} pour « ${section.title} » ?`
               + (has ? '\nLes valeurs actuelles de cette section seront remplacées.' : '');
             if (!confirm(msg)) return;
             const copy = typeof structuredClone === 'function' ? structuredClone(prevVals) : JSON.parse(JSON.stringify(prevVals));
-            update({ data: { ...bilan.data, [section.id]: copy } });
+            update({ data: { ...session.bilan.data, [section.id]: copy } });
             renderBody(entry);
             refreshBadge(entry);
           },
@@ -451,11 +364,11 @@ export async function renderBilanEditor(container, { bilanId, onExit, onPdf } = 
   // ---------- footer ----------
   const statusBtn = h('button', {
     type: 'button', class: 'btn be-status-btn', onclick: () => {
-      update({ status: bilan.status === 'termine' ? 'brouillon' : 'termine' });
+      update({ status: session.bilan.status === 'termine' ? 'brouillon' : 'termine' });
       refreshStatus();
     },
   });
-  const nbExercises = bilan.programme?.items?.length || 0;
+  const nbExercises = session.bilan.programme?.items?.length || 0;
   const footer = h('footer', { class: 'be-footer' },
     statusBtn,
     h('button', { type: 'button', class: 'btn be-prog-btn', onclick: openProgramme,
@@ -473,10 +386,6 @@ export async function renderBilanEditor(container, { bilanId, onExit, onPdf } = 
   // Default: open the first section (or the modules picker if nothing else).
   setOpen(sectionEntries[0]?.section.id || '__modules', { scroll: false });
   container.replaceChildren(root);
-  if (recovered) {
-    dirty = true;
-    persist();
-    toast('Saisie non enregistrée récupérée.', 'info');
-  }
-  loadOptional('../automation/alerts.js').then(m => { alertsMod = m; if (alive) refreshAlerts(); });
+  if (session.persistRecovered()) toast('Saisie non enregistrée récupérée.', 'info');
+  loadOptional('../automation/alerts.js').then(m => { alertsMod = m; if (session.alive) refreshAlerts(); });
 }

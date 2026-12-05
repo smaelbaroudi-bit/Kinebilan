@@ -56,3 +56,15 @@ génération PDF bilan (27 ko) et PDF programme (61 ko) sans erreur console. Rec
 | OPT-9 | C | PDF complet 12 modules : 9 s (6 rendus pour ajuster la synthèse) — acceptable en V1 | Accepté |
 | QA-018 | m | Double appui sur « PDF » → 2 PDF | **Corrigé** (Frontend) |
 | QA-019 | C | Marques du schéma corporel : zone tactile 30 px (< 44 px) | **Corrigé** : zone de toucher invisible de 46 px à l'écran, rendu inchangé |
+
+## Recette QA V1.1 — bilan adaptatif (commit 0062f76) — rapport complet : `docs/rapports/recette-qa-v1.1.md`
+
+| ID | Prio | Résumé | Assigné à | État |
+|---|---|---|---|---|
+| QA-101 | m | Brouillon automatique du diagnostic écrit dès l'ouverture de l'étape 4, y compris sur un ancien bilan V1 en brouillon simplement consulté ; la mention « Brouillon auto — à relire » n'existe que pendant la session (perdue au rechargement) : le texte généré devient indiscernable d'une saisie et part dans le PDF | Frontend | Ouvert |
+| QA-102 | M | Bilan intermédiaire / final créé depuis la fiche patient : orientation du bilan précédent non reprise (modules seuls) → « Orientation à préciser », côté et profil à ressaisir, examen caché derrière « Plus » | QA | **Corrigé** (971bc1b, test t11 E.1) |
+| QA-103 | m | Après réorientation, les sections VIDES des modules précédents restent affichées à l'étape 3 (cartes « Module ajouté au bilan — Rien d'essentiel ici ») : examen lombaire après épaule → genou ≈ 6,8 écrans ; ne garder que les sections contenant des données (le reste via « Vue complète ») | Frontend | Ouvert |
+| QA-104 | C | Puces des tests (+ / − / NT) larges de 40 px (< 44 px) à 360 px quand les deux côtés sont affichés (bilatéral, « Comparer au côté sain », rachis) ; préexistant en V1.0 (`css/form.css` inchangé) ; conforme à 320 px (côtés empilés) | Frontend | Ouvert |
+| QA-105 | m | Scripts de recette V1 obsolètes (échecs identiques sur V1.0 b93521f et V1.1) : t1 S9.1 (avertissements Playwright comptés comme erreurs), t3 FATAL-B (libellé « Générer le PDF » devenu « PDF bilan complet »), t4 E2.2 (format « Douleur actuelle 0/10 »), t4 / t4c / t4d E10.4* (clics souris synthétiques, pas des appuis tactiles), t6 X2.4 / X2.5 (la CSP bloque `javascript:` : comportement attendu), t7 V4.5 / V4.6 (titre en capitales, libellé abrégé « Aucun signe »), t7 V7.4 (bilan sans données : aucune suggestion, pas de `.pe-unavailable`) | QA | Ouvert (scripts à mettre à jour) |
+| QA-106 | C | Fiche papier : la ligne « Zone » ne liste que des articulations, et « autre : … » est rangé sur la ligne Rachis — rien pour neuro / respiratoire / pelvi-périnéal / gériatrie / ATM ; bas de page (~8 %) vide alors que le tableau d'examen n'a que 4 lignes | Backend / PDF | Ouvert |
+| QA-107 | C | Vue guidée : carte « Observation et palpation — Rien d'essentiel ici » en tête de l'étape 3 pour la plupart des profils (place perdue sur le premier écran de l'examen) | Frontend | Ouvert |

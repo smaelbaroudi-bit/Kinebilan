@@ -1,4 +1,4 @@
-import { opts } from '../helpers.js';
+import { opts, Q } from '../helpers.js';
 
 const ROM = [
   { id: 'flexion', label: 'Antépulsion / élévation antérieure (flexion)', norm: 180 },
@@ -19,6 +19,50 @@ export default {
   title: 'Épaule',
   category: 'Musculo-squelettique',
   sections: [
+    {
+      // V1.1 — Questions propres aux profils cliniques (bilan adaptatif). Imprimées seulement si renseignées.
+      id: 'epaule_interrogatoire',
+      title: 'Épaule — Interrogatoire spécifique',
+      fields: [
+        { id: 'nuit', type: 'radio', label: 'Douleur nocturne', options: opts([
+          ['non', 'Non'], ['decubitus', 'Seulement couché(e) sur l\'épaule'], ['reveils', 'Réveils nocturnes fréquents'],
+        ]) },
+        { id: 'bras_leves', type: 'bool', label: 'Activité répétée bras au-dessus de l\'horizontale (travail, sport)', pdfLabel: 'Activité bras levés' },
+        Q.infiltrations(),
+        { id: 'perte_force', type: 'bool', label: 'Perte de force / difficulté à lever le bras', pdfLabel: 'Perte de force' },
+        { id: 'projet', type: 'radio', label: 'Projet thérapeutique', options: opts([
+          ['conservateur', 'Traitement conservateur'], ['avis_chir', 'Avis chirurgical en attente'], ['chir_programmee', 'Chirurgie programmée'],
+        ]) },
+        { id: 'capsulite_phase', type: 'radio', label: 'Phase de la capsulite', pdfLabel: 'Phase', options: opts([
+          ['douloureuse', 'Phase douloureuse (« freezing »)'], ['raide', 'Phase d\'enraidissement (« frozen »)'], ['recuperation', 'Phase de récupération (« thawing »)'],
+        ]) },
+        { id: 'capsulite_contexte', type: 'checkboxes', label: 'Facteurs associés à la capsulite', pdfLabel: 'Facteurs associés', options: opts([
+          ['immobilisation', 'Immobilisation / traumatisme récent'], ['chirurgie', 'Chirurgie récente (sein, thorax, cœur…)'],
+          ['diabete', 'Diabète (voir antécédents)'], ['dysthyroidie', 'Dysthyroïdie'], ['aucun_connu', 'Aucun facteur connu'],
+        ]) },
+        { id: 'nb_luxations', type: 'number', label: 'Nombre d\'épisodes de luxation / subluxation', pdfLabel: 'Épisodes d\'instabilité', min: 0, max: 100, step: 1 },
+        { id: 'age_premier_episode', type: 'number', label: 'Âge au premier épisode', unit: 'ans', min: 0, max: 100, step: 1 },
+        { id: 'reduction', type: 'radio', label: 'Réduction de la luxation', pdfLabel: 'Réduction', options: opts([
+          ['spontanee', 'Spontanée / par le patient'], ['medicale', 'Médicale (urgences)'], ['subluxation', 'Subluxations seulement'],
+        ]) },
+        { id: 'apprehension_vq', type: 'bool', label: 'Appréhension dans certains gestes (armé du bras, sommeil)', pdfLabel: 'Appréhension au quotidien' },
+        { id: 'sport_risque', type: 'checkboxes', label: 'Sport à risque d\'instabilité', pdfLabel: 'Sport à risque', options: opts([
+          ['contact', 'Sport de contact / collision'], ['arme', 'Sport avec armé du bras (lancer, raquette, natation)'], ['competition', 'Compétition'],
+        ]) },
+        { id: 'chir_type', type: 'radio', label: 'Type d\'intervention', pdfLabel: 'Intervention', options: opts([
+          ['coiffe', 'Réparation de la coiffe des rotateurs'], ['acromioplastie', 'Acromioplastie / geste sur le biceps'],
+          ['stabilisation', 'Stabilisation (Bankart, Latarjet)'], ['prothese_anat', 'Prothèse anatomique'], ['prothese_inv', 'Prothèse inversée'],
+          ['autre', 'Autre'],
+        ]) },
+        Q.traitementTrauma([['prothese', 'Prothèse']]),
+        { id: 'immobilisation', type: 'radio', label: 'Immobilisation', options: opts([
+          ['coude_corps', 'Attelle coude au corps'], ['abduction', 'Coussin d\'abduction'], ['echarpe', 'Écharpe simple'], ['aucune', 'Aucune / sevrée'],
+        ]) },
+        Q.immobilisation(),
+        Q.mobilisation([['rl_limitee', 'Rotation latérale limitée'], ['pendulaires', 'Pendulaires seulement']]),
+        Q.consolidation(),
+      ],
+    },
     {
       id: 'epaule_amplitudes',
       title: 'Épaule — Amplitudes',

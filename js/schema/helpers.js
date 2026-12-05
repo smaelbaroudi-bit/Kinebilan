@@ -67,3 +67,37 @@ export function isFieldVisible(field, sectionValues = {}) {
   }
   return true;
 }
+
+// ---------------------------------------------------------------------------
+// V1.1 — Questions courtes réutilisées par les sections `<module>_interrogatoire` (bilan adaptatif).
+// Chaque appel renvoie un NOUVEL objet champ (aucun partage d'objet entre sections).
+// ---------------------------------------------------------------------------
+
+export const Q = {
+  infiltrations: (label = 'Infiltration(s) déjà réalisée(s)') => ({ id: 'infiltrations', type: 'radio', label, pdfLabel: 'Infiltrations',
+    options: opts([['aucune', 'Aucune'], ['une', 'Une'], ['plusieurs', 'Plusieurs']]) }),
+  appui: () => ({ id: 'appui', type: 'radio', label: 'Appui autorisé', pdfLabel: 'Appui', options: opts([
+    ['complet', 'Appui complet'], ['partiel', 'Appui partiel (préciser la charge dans les consignes)'], ['decharge', 'Décharge (sans appui)'],
+  ]) }),
+  traitementTrauma: (extra = []) => ({ id: 'traitement_trauma', type: 'radio', label: 'Traitement de la lésion', pdfLabel: 'Traitement',
+    options: opts([['orthopedique', 'Orthopédique (immobilisation)'], ['osteosynthese', 'Chirurgical (ostéosynthèse)'], ...extra]) }),
+  immobilisation: () => ({ id: 'immobilisation_semaines', type: 'number', label: 'Durée d\'immobilisation', pdfLabel: 'Immobilisation',
+    unit: 'semaines', min: 0, max: 52, step: 1 }),
+  consolidation: () => ({ id: 'consolidation', type: 'radio', label: 'Consolidation', options: opts([
+    ['acquise', 'Acquise (contrôle radiologique)'], ['en_cours', 'En cours'], ['inconnue', 'Non précisée'],
+  ]) }),
+  mobilisation: (extra = []) => ({ id: 'mobilisation_autorisee', type: 'checkboxes', label: 'Travail autorisé par le chirurgien / le médecin',
+    pdfLabel: 'Travail autorisé', options: opts([
+      ['passif', 'Mobilisation passive'], ['actif_aide', 'Actif aidé'], ['actif', 'Actif libre'], ['renforcement', 'Renforcement'], ...extra,
+    ]) }),
+  projetChir: () => ({ id: 'projet_chir', type: 'radio', label: 'Projet chirurgical', options: opts([
+    ['aucun', 'Aucun'], ['discute', 'Discuté / avis en attente'], ['programme', 'Intervention programmée (préparation)'],
+  ]) }),
+  chargeSport: () => ({ id: 'charge_recente', type: 'bool', label: 'Augmentation récente de la charge (entraînement, travail, marche)',
+    pdfLabel: 'Hausse récente de la charge' }),
+  orthese: (label = 'Orthèse / attelle portée') => ({ id: 'orthese', type: 'bool', label, pdfLabel: 'Orthèse' }),
+  postopSuites: (extra = []) => ({ id: 'suites', type: 'checkboxes', label: 'Suites opératoires', pdfLabel: 'Suites opératoires', options: [
+    { value: 'simples', label: 'Suites simples', exclusive: true },
+    ...opts([['phlebite', 'Phlébite / embolie'], ['infection', 'Infection / reprise chirurgicale'], ['raideur', 'Raideur précoce'], ...extra]),
+  ] }),
+};

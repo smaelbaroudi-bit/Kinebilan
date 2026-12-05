@@ -1,10 +1,52 @@
-import { pairNumbers } from '../helpers.js';
+import { opts, pairNumbers, Q } from '../helpers.js';
 
 export default {
   id: 'coude_poignet_main',
   title: 'Coude, poignet, main',
   category: 'Musculo-squelettique',
   sections: [
+    {
+      // V1.1 — Questions propres aux profils cliniques (coude, poignet-main). Imprimées seulement si renseignées.
+      id: 'coude_poignet_main_interrogatoire',
+      title: 'Coude, poignet, main — Interrogatoire spécifique',
+      fields: [
+        { id: 'gestes_repetes', type: 'bool', label: 'Gestes répétés / préhension en force (travail, outils, raquette)', pdfLabel: 'Gestes répétés' },
+        Q.infiltrations(),
+        { id: 'cervical_associe', type: 'bool', label: 'Cervicalgie ou douleur irradiée du cou associée', pdfLabel: 'Cervicalgie associée' },
+        { id: 'paresthesies_ulnaires', type: 'bool', label: 'Fourmillements des 4e et 5e doigts (nerf ulnaire)', pdfLabel: 'Paresthésies ulnaires' },
+        { id: 'paresthesies_nocturnes', type: 'bool', label: 'Fourmillements nocturnes réveillant le patient (soulagés en secouant la main)',
+          pdfLabel: 'Paresthésies nocturnes' },
+        { id: 'territoire', type: 'radio', label: 'Territoire des fourmillements', pdfLabel: 'Territoire', options: opts([
+          ['median', 'Pouce, index, majeur (nerf médian)'], ['ulnaire', 'Annulaire, auriculaire (nerf ulnaire)'], ['tous', 'Tous les doigts / mal systématisé'],
+        ]) },
+        { id: 'maladresse', type: 'bool', label: 'Maladresse, lâchage d\'objets' },
+        { id: 'post_partum', type: 'bool', label: 'Grossesse récente / portage d\'un nourrisson', pdfLabel: 'Post-partum / portage' },
+        Q.orthese('Orthèse portée (repos nocturne ou fonction)'),
+        { id: 'atteinte_bilaterale', type: 'bool', label: 'Atteinte bilatérale ou arthrose d\'autres doigts', pdfLabel: 'Atteinte bilatérale / polyarticulaire' },
+        { id: 'doigts_atteints', type: 'checkboxes', label: 'Doigt(s) atteint(s)', options: opts([
+          ['pouce', 'Pouce'], ['index', 'Index'], ['majeur', 'Majeur'], ['annulaire', 'Annulaire'], ['auriculaire', 'Auriculaire'],
+        ]) },
+        { id: 'lesion_doigt', type: 'radio', label: 'Type de lésion du doigt', pdfLabel: 'Lésion', options: opts([
+          ['entorse', 'Entorse / luxation (IPP, MCP)'], ['flechisseur', 'Lésion d\'un tendon fléchisseur (réparé)'],
+          ['extenseur', 'Lésion d\'un tendon extenseur (maillet, boutonnière)'], ['fracture', 'Fracture de phalange / métacarpien'], ['autre', 'Autre'],
+        ]) },
+        { id: 'protocole', type: 'radio', label: 'Protocole de rééducation prescrit', pdfLabel: 'Protocole', options: opts([
+          ['actif_precoce', 'Mobilisation active précoce protégée'], ['passif_protege', 'Mobilisation passive protégée'],
+          ['immobilisation', 'Immobilisation stricte puis mobilisation'], ['libre', 'Pas de restriction'],
+        ]) },
+        Q.traitementTrauma([['prothese', 'Prothèse / arthroplastie'], ['arthrolyse', 'Arthrolyse']]),
+        Q.immobilisation(),
+        Q.consolidation(),
+        Q.mobilisation([['port_charges', 'Port de charges']]),
+        { id: 'sdrc', type: 'checkboxes', label: 'Signes évocateurs d\'un syndrome douloureux régional complexe (SDRC)', pdfLabel: 'Signes de SDRC', options: [
+          { value: 'aucun', label: 'Aucun signe', exclusive: true },
+          ...opts([
+            ['douleur', 'Douleur disproportionnée'], ['oedeme', 'Œdème persistant'], ['vasomoteur', 'Troubles vasomoteurs / sudoraux (couleur, chaleur)'],
+            ['raideur_doigts', 'Raideur des doigts'], ['allodynie', 'Allodynie (douleur au simple toucher)'],
+          ]),
+        ] },
+      ],
+    },
     {
       id: 'cpm_amplitudes',
       title: 'Coude, poignet, main — Amplitudes',

@@ -374,7 +374,33 @@ Profile = {
 ref = 'sectionId.fieldId'                     // un champ entier
     | 'sectionId.fieldId:sub1,sub2'           // sous-ensemble (rom : mouvements, mmt : muscles, tests : tests)
     | 'sectionId.fieldId|passif'              // (rom) marqueur libre réservé, ignoré si inconnu
+    | 'sectionId.base_*'                      // paire de champs base_g / base_d (ex. ri_main_dos_*) : côté atteint seul
 ```
+
+**Précisions (implémentation V1.1, agent Expert métier)** :
+- Fichiers : `profiles/index.js` (ZONES, ARTICULATIONS, PROFILES, `parseRef(ref)`), `membre-sup.js`, `membre-inf.js`,
+  `rachis.js`, `autres.js`. 56 profils (14 membre supérieur, 15 membre inférieur, 10 rachis, 17 autres bilans) ;
+  détail clinique et sources : `docs/rapports/profils-cliniques-v1.1.md`.
+- Champs supplémentaires d'un profil : `shortLabel` (libellé court pour le fil d'Ariane). `essentiel` est toujours
+  un tableau (éventuellement vide). Les refs d'un profil visent le tronc commun ou le module de son articulation ;
+  une ref du tronc commun citée dans `interrogatoire` / `examen` est placée dans son bloc d'origine.
+- `score` vaut `null` quand aucun questionnaire validé adapté n'existe dans `scales.js` (tendinopathie d'Achille,
+  fracture de cheville, fasciapathie, dorsalgie, atteinte périphérique, respiratoire, ATM). `ARTICULATIONS[x].score`
+  peut aussi être `null` (dorsal, respiratoire, ATM).
+- `bilateral` : vrai pour les 6 articulations des membres et `neuro` (côté de l'hémiplégie) ; faux pour le rachis
+  (rotations et inclinaisons se comparent G/D), la gériatrie, le respiratoire, le pelvi-périnéal et l'ATM.
+- Sections nouvelles `<moduleId>_interrogatoire` (en tête de module, imprimées seulement si remplies) :
+  `epaule_`, `coude_poignet_main_`, `hanche_`, `genou_`, `cheville_pied_`, `rachis_cervical_`, `rachis_dorsal_`,
+  `rachis_lombaire_interrogatoire`. Pour gériatrie, neurologie, respiratoire, pelvi-périnéal et ATM, les questions
+  du profil sont des champs existants (pas de section nouvelle).
+- Nouveau module `rachis_dorsal` (catégorie Musculo-squelettique) : `rachis_dorsal_interrogatoire`, `dorsal_mobilite`
+  (rom sagittal / latéral, indice d'Ott), `dorsal_examen` (palpation axiale et latérale, ampliation thoracique,
+  tests). Pas de questionnaire.
+- Champs ajoutés au tronc commun : `prescription.motifs`, `anamnese.anciennete`, `anamnese.antecedents`
+  (option exclusive `aucun`), `anamnese.arret_sport`, `fonctionnel.activites_limitees` (options étiquetées) ;
+  options étiquetées ajoutées à `drapeaux.rouges` (après les options V1, `aucun` reste en tête) :
+  `rachis_deformation`, `rachis_inflammatoire`, `rachis_dorsale`, `cervical_trauma`, `impotence_trauma`.
+  `detectRedFlags` les signale sans modification (il parcourt les options du schéma).
 
 ### Résolveur — `js/schema/adaptive.js` (pur, sans DOM, testé en node)
 
@@ -413,6 +439,27 @@ Règles du résolveur :
 7. Redondances supprimées de l'essentiel : profession et prescripteur (pré-remplis depuis la fiche patient),
    `anamnese.aides_techniques` (doublon de `fonctionnel.aides`), `diagnostic_kine.limitations/restrictions`
    (brouillon automatique), `plan_traitement.nb_seances` (pré-rempli depuis `prescription.nb_seances`).
+
+**Précisions sur le résolveur (implémentation V1.1)** :
+- Exports supplémentaires : `isFilled(value)` (valeur renseignée : `0`, `false` et « Aucun » comptent) et
+  `countEssential(plan, bilan) -> { total, fields, parStep }` (éléments saisissables affichés par défaut).
+- `Plan` porte aussi `modules` (= `bilan.modules` ∪ `modulesForOrientation`, sections utilisées pour le plan :
+  l'éditeur doit enregistrer cette union dans `bilan.modules` pour que tout soit imprimé) et `orientation` (normalisée).
+- `Block` porte aussi `hasMore` (vrai s'il reste des champs ou des sous-éléments derrière « Plus ») et, pour
+  les blocs de la règle 5, `kind: 'deja-saisi'` (titre « Éléments déjà saisis — … ») ou `kind: 'module-ajoute'`
+  (module actif hors orientation, sans donnée : tout en « Plus »). Quand un bloc n'a rien d'essentiel,
+  `essential = []` et `more = full`.
+- Ids de bloc : id de section, sauf sections partagées entre étapes : `anamnese_debut` (étape 1),
+  `anamnese_atcd` et `anamnese_vie` (étape 2), `drapeaux_rouges` et `drapeaux_jaunes` (étape 2),
+  `<section>__interrogatoire` (champ d'une section d'examen cité comme question), `deja_<section>`.
+- Un champ conditionnel (`showIf`) suit toujours son champ déclencheur dans le même bloc (y compris quand le
+  déclencheur devient essentiel parce qu'il est rempli) ; le renderer continue de le masquer.
+- Arbitrage règle 7 / consigne « nb_seances essentiel » : `plan_traitement.nb_seances` n'est pas listé en
+  essentiel, mais il y remonte dès qu'il est pré-rempli (règle 2).
+- Le côté (`onlySides`, paires `_*`) ne s'applique qu'aux champs des modules de l'orientation, jamais au tronc
+  commun ni aux blocs « déjà saisis ». Les options étiquetées sont filtrées dans `essential` et `more` ; `full`
+  propose toutes les options.
+- `anamnese.mode_debut = 'postop'` rend `observation.cicatrice` essentielle, quel que soit le profil.
 
 ### Rendu — `js/ui/form-renderer.js`
 - `sidesOf(field)` respecte `field.onlySides` (sous-ensemble de `['g','d']`). Format de valeur inchangé.

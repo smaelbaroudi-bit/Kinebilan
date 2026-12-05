@@ -315,7 +315,7 @@ export function isEncrypted(dump)
 
 Validé par l'utilisateur le 05/12/2026 (arborescence 4 étapes, liste complète des profils, profils aussi
 pour les « autres bilans », fiche papier vierge + pré-remplie). Version de référence avant travaux : V1.0
-(tag `v1.0`, commit b93521f). **Aucune fonctionnalité V1 n'est supprimée** : l'éditeur V1 en accordéon reste
+(commit b93521f, branche `main` publiée). **Aucune fonctionnalité V1 n'est supprimée** : l'éditeur V1 en accordéon reste
 accessible (« Vue complète »), les PDF, le programme, la sauvegarde, l'évolution et les alertes sont inchangés.
 
 ### Principe : un moteur de présentation, pas un nouveau stockage

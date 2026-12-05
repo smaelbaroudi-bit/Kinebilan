@@ -20,7 +20,7 @@
 | v0.1 (composants assemblés, avant V1) | 51d1d2a | Développée, recette QA en cours |
 | v0.9 (V1 complète avant recette finale) | 35c80d7 | Tests node 27/27 |
 | **V1.0** (recette QA finale : validée pour livraison) | 85a777b | Tests node 27/27 ; vrais téléphones : check-list à faire par l'utilisateur |
-| V1.0 publiée (dépôt dédié, tag `v1.0`) — référence avant V1.1 | b93521f | En ligne sur GitHub Pages |
+| V1.0 publiée (dépôt dédié, branche main) — référence avant V1.1 | b93521f | En ligne sur GitHub Pages |
 
 ## Arbitrages phase 3
 

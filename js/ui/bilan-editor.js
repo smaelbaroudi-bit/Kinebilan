@@ -182,9 +182,13 @@ export async function renderBilanEditor(container, { bilanId, onExit, onPdf, onG
         h('div', { class: 'be-meta' }, statusBadge, alertChip, saveStatus)),
       h('button', { type: 'button', class: 'btn btn-ghost be-toc-btn', 'aria-label': 'Sommaire', onclick: () => openToc() }, '☰'),
       h('button', { type: 'button', class: 'btn btn-primary be-pdf-btn', onclick: pdf }, 'PDF')),
-    h('div', { class: 'be-header-row be-header-fields' }, typeSelect, dateInput,
-      h('button', { type: 'button', class: 'btn be-view-btn', onclick: guidedView,
-        title: 'Passer en vue guidée (étapes)', 'aria-label': 'Passer en vue guidée' }, 'Vue guidée')));
+    h('div', { class: 'be-header-row be-header-fields' }, typeSelect, dateInput));
+
+  // Switch to the guided editor (V1.1). Kept out of the sticky header: no room left at 360 px.
+  const viewBar = h('div', { class: 'be-viewbar' },
+    h('span', { class: 'be-viewbar-text' }, 'Vue complète : toutes les sections'),
+    h('button', { type: 'button', class: 'btn be-view-btn', onclick: guidedView,
+      title: 'Passer en vue guidée (étapes)', 'aria-label': 'Passer en vue guidée' }, 'Vue guidée ›'));
 
   // ---------- modules ----------
   const modulesBody = h('div', { class: 'be-modules-body' });
@@ -355,10 +359,12 @@ export async function renderBilanEditor(container, { bilanId, onExit, onPdf, onG
           h('strong', {}, 'Sommaire'),
           h('button', { type: 'button', class: 'btn btn-ghost', 'aria-label': 'Fermer', onclick: closeToc }, '✕')),
         h('ul', { class: 'be-toc' },
+          h('li', {}, h('button', { type: 'button', class: 'be-toc-item be-toc-view', onclick: () => { closeToc(); guidedView(); } },
+            h('span', {}, 'Passer en vue guidée (étapes)'), h('span', { 'aria-hidden': 'true' }, '›'))),
           item('__modules', 'Modules', modulesCount.textContent),
           sectionEntries.map(e => item(e.section.id, e.section.title, e.total ? `${e.filled}/${e.total}` : '')))));
     document.body.appendChild(tocEl);
-    tocEl.querySelector('.be-toc-item')?.focus({ preventScroll: true });
+    tocEl.querySelector('.be-toc-item:not(.be-toc-view)')?.focus({ preventScroll: true });
   }
 
   // ---------- footer ----------
@@ -378,7 +384,7 @@ export async function renderBilanEditor(container, { bilanId, onExit, onPdf, onG
     h('button', { type: 'button', class: 'btn btn-primary be-footer-pdf', 'aria-label': 'Générer le PDF du bilan', onclick: pdf }, 'PDF'));
 
   const root = h('div', { class: 'be-root' }, header,
-    h('main', { class: 'be-main' }, alertBanner, modulesCard, sectionsWrap), footer);
+    h('main', { class: 'be-main' }, viewBar, alertBanner, modulesCard, sectionsWrap), footer);
 
   refreshStatus();
   renderModules();

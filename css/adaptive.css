@@ -6,6 +6,12 @@
 .ba-step-wrap { display: flex; flex-direction: column; gap: var(--space-3, 12px); min-width: 0; }
 .ba-step-wrap .card { margin-bottom: 0; }
 
+/* full editor: switch to the guided view (top of the page) */
+.be-viewbar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2, 8px); }
+.be-viewbar-text { font-size: 0.85rem; color: var(--color-muted, #5b6b70); min-width: 0; }
+.be-viewbar .be-view-btn { max-width: none; }
+.be-toc-view { color: var(--color-primary, #0f766e); font-weight: 600; }
+
 /* header: view switch + stepper */
 .ba-header { gap: var(--space-1, 4px); padding-bottom: 0; }
 .be-view-btn {

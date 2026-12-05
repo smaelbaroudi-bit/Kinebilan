@@ -74,6 +74,7 @@ export async function renderBilanAdaptive(container, { bilanId, onExit, onPdf, o
 
   // ---------- prefill (only empty fields, once per session) ----------
   function prefill() {
+    if (B().status === 'termine') return; // a finished bilan is never modified silently
     const d = data();
     const next = {};
     const put = (key, sid, fid, value) => {
@@ -290,6 +291,7 @@ export async function renderBilanAdaptive(container, { bilanId, onExit, onPdf, o
 
   /** Step 4 opened: fills the EMPTY diagnostic fields once (marked « à relire »). */
   async function autoDraftDiagnostic() {
+    if (B().status === 'termine') return;
     if (!plan.steps[stepIdx].blocks.some(b => b.shortcuts.includes('diagnostic'))) return;
     const cur = sectionValues('diagnostic_kine');
     const ids = DRAFT_SECTIONS.diagnostic_kine.filter(id => !autoDrafted.has(id) && emptyText(cur[id]));

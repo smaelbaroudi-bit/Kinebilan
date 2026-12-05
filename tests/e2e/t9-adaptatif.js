@@ -291,7 +291,7 @@ async function stepAudit(page, label) {
     await L.openSection(page, 'prescription');
     const motif = await page.locator('#be-sec-prescription [data-field-id="motif"] textarea').inputValue();
     check('G9.3', 'Vue complète : motif présent', /aggravée la nuit/.test(motif), motif);
-    await page.locator('.be-view-btn').click();
+    await page.locator('.be-viewbar .be-view-btn').click();
     await page.waitForSelector('.ba-root', { timeout: 10000 });
     check('G9.4', '« Vue guidée » : retour à l’éditeur guidé', !/\/complet$/.test(page.url()));
 

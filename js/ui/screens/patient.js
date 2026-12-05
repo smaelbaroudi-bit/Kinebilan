@@ -59,6 +59,7 @@ export async function renderPatient(container, patientId) {
     } }, label);
     const content = h('div', { class: 'action-list' },
       act('Ouvrir', () => { location.hash = `#/bilan/${encodeURIComponent(b.id)}`; }, 'btn-primary'),
+      act('Ouvrir en vue complète', () => { location.hash = `#/bilan/${encodeURIComponent(b.id)}/complet`; }),
       act('PDF bilan complet', () => openBilanPdf(b.id, 'complet')),
       act('PDF synthèse seule (1 page)', () => openBilanPdf(b.id, 'synthese')),
       nbEx(b) ? act(`Programme d'exercices (${nbEx(b)})`, () => { location.hash = `#/programme/${encodeURIComponent(b.id)}`; }) : null,

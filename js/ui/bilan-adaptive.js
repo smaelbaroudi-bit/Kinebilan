@@ -187,6 +187,7 @@ export async function renderBilanAdaptive(container, { bilanId, onExit, onPdf, o
     return h('section', { class: 'card ba-pick', dataset: { level }, 'aria-label': LEVEL_QUESTION[level] },
       h('h3', { class: 'ba-pick-q' }, LEVEL_QUESTION[level]),
       level === 'profil' ? h('p', { class: 'ba-hint' }, 'Le bilan se spécialise selon le profil. « Je ne sais pas encore » propose un examen de dépistage.') : null,
+      pickLevel ? h('p', { class: 'ba-hint ba-hint-safe' }, 'Changer l’orientation ne supprime aucune donnée déjà saisie.') : null,
       h('div', { class: `ba-choices${level === 'cote' ? ' ba-choices-3' : ''}`, role: 'group', 'aria-label': LEVEL_QUESTION[level] },
         choices.map(c => {
           const on = o[level] === c.id;
@@ -277,10 +278,10 @@ export async function renderBilanAdaptive(container, { bilanId, onExit, onPdf, o
             f.label, h('span', { 'aria-hidden': 'true' }, ' ›'))
           : h('span', {}, f.label)))));
   }
-  function showSection(sid) {
+  async function showSection(sid) {
     const i = stepOfSection(sid);
     if (i < 0) return;
-    if (i !== stepIdx) goToStep(i);
+    if (i !== stepIdx) await goToStep(i);
     requestAnimationFrame(() => root.querySelector(`.ba-block[data-section-id="${sid}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
   }
 

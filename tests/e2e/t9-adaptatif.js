@@ -322,6 +322,97 @@ async function stepAudit(page, label) {
     check('G9.7', 'Drapeau rouge coché : bannière d’alerte affichée', await page.locator('.be-alert:not([hidden])').count() === 1);
     await capture(page, '11-alerte');
 
+    // ---------- intermediate bilan: previous values per block, « suivi » in step 1 ----------
+    const prevB = await getBilan(page, bilanId);
+    const inter = await page.evaluate(async ([pid, o]) => (await import('./js/db.js')).saveBilan({
+      patientId: pid, type: 'intermediaire', date: '2026-12-20', modules: ['epaule'], orientation: o, data: {}, status: 'brouillon' }),
+    [prevB.patientId, prevB.orientation]);
+    await page.goto(L.BASE + '#/bilan/' + inter.id);
+    await page.waitForSelector('.ba-root'); await page.waitForTimeout(400);
+    check('G11.1', 'Bilan intermédiaire : section « Traitement effectué et évolution » à l’étape 1', await block(page, 'suivi').count() === 1);
+    await page.locator('.ba-step[data-step="examen"]').click();
+    await page.waitForTimeout(400);
+    const prevBtn = block(page, 'epaule_amplitudes').locator('.ba-prev-btn');
+    check('G11.2', 'Bloc « Épaule — Amplitudes » : « ↺ Reprendre (bilan précédent) » proposé', await prevBtn.count() === 1, await prevBtn.textContent().catch(() => ''));
+    await prevBtn.click();
+    await page.locator('.modal .btn-primary').click();
+    await page.waitForTimeout(900);
+    const ib = await getBilan(page, inter.id);
+    check('G11.3', 'Reprise des valeurs du bloc (flexion D 150)', ib.data?.epaule_amplitudes?.actives?.flexion?.d === 150, JSON.stringify(ib.data?.epaule_amplitudes || {}).slice(0, 120));
+    await capture(page, '12-intermediaire-reprise');
+
+    // dark theme
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.locator('.ba-step[data-step="examen"]').click();
+    await page.waitForTimeout(300);
+    await capture(page, '13-sombre-examen');
+    await page.locator('.ba-step[data-step="orientation"]').click();
+    await capture(page, '14-sombre-etape1');
+    await page.emulateMedia({ colorScheme: 'light' });
+
+    // ---------- comparison: the same bilan in the full view (V1 editor), same counting rules ----------
+    phase = 'V1';
+    const v1 = await page.evaluate(async (pid) => (await import('./js/db.js')).saveBilan({
+      patientId: pid, type: 'initial', date: '2026-12-06', modules: [], data: {}, status: 'brouillon' }), prevB.patientId);
+    await page.goto(L.BASE + '#/bilan/' + v1.id + '/complet');
+    await page.waitForSelector('.be-root'); await page.waitForTimeout(400);
+    const sec = sid => page.locator(`#be-sec-${sid}`);
+    const f1 = (sid, fid) => sec(sid).locator(`[data-field-id="${fid}"]`);
+    const c1 = (sid, fid, label) => f1(sid, fid).locator('button.f-chip').filter({ hasText: typeof label === 'string' ? exact(label) : label }).first();
+    const open1 = async sid => { await tap(sec(sid).locator('> .be-section-head')); await page.waitForTimeout(150); };
+    await open1('__modules');
+    await tap(sec('__modules').locator('button.f-chip', { hasText: 'Épaule' }));
+    await open1('prescription');
+    await type(f1('prescription', 'motif').locator('textarea'), 'Douleur épaule droite depuis 3 mois');
+    await type(f1('prescription', 'prescripteur').locator('input'), 'Dr Lemoine');
+    await type(f1('prescription', 'diagnostic_medical').locator('textarea'), 'Tendinopathie du supra-épineux D');
+    await type(f1('prescription', 'nb_seances').locator('input'), '12');
+    await open1('anamnese');
+    await type(f1('anamnese', 'histoire').locator('textarea'), 'Apparition progressive.');
+    await tap(c1('anamnese', 'mode_debut', 'Progressif / insidieux'));
+    await type(f1('anamnese', 'profession').locator('input'), 'Peintre en bâtiment');
+    await open1('drapeaux');
+    await tap(c1('drapeaux', 'rouges', 'Aucun drapeau rouge retrouvé'));
+    await open1('douleur');
+    await tap(f1('douleur', 'eva_actuelle').locator('button.f-eva-btn', { hasText: exact('5') }));
+    await tap(f1('douleur', 'eva_max').locator('button.f-eva-btn', { hasText: exact('7') }));
+    await tap(c1('douleur', 'type', /^Mécanique/));
+    await tap(c1('douleur', 'horaire', 'Nocturne'));
+    await open1('fonctionnel');
+    await type(f1('fonctionnel', 'limitations').locator('textarea'), 'Difficultés pour se coiffer');
+    await tap(c1('fonctionnel', 'autonomie', 'Autonome'));
+    await open1('epaule_amplitudes');
+    for (const [mv, v] of [['Antépulsion', '150'], ['Abduction', '140'], ['Rotation latérale coude', '60'], ['Rotation médiale', '70']]) {
+      await type(f1('epaule_amplitudes', 'actives').locator(`input[aria-label^="${mv}"][aria-label$="D"]`), v);
+    }
+    await tap(c1('epaule_amplitudes', 'arc_douloureux', 'Oui'));
+    await open1('epaule_musculaire');
+    for (const [mu, v] of [['Supra', '4'], ['Infra', '5'], ['Subscap', '5']]) {
+      await pick(f1('epaule_musculaire', 'testing').locator(`select[aria-label^="${mu}"][aria-label$="D"]`), v);
+    }
+    await open1('epaule_tests');
+    const t1v = (fid, test, val) => f1('epaule_tests', fid).locator('.f-test').filter({ has: page.locator('.f-test-label', { hasText: new RegExp('^' + test) }) }).locator('.f-test-side').filter({ hasText: /^D/ }).locator('button.f-chip').filter({ hasText: exact(val) });
+    await tap(t1v('conflit', 'Neer', '+')); await tap(t1v('conflit', 'Hawkins', '+'));
+    await tap(t1v('coiffe', 'Jobe', '+')); await tap(t1v('coiffe', 'Patte', '−'));
+    await open1('diagnostic_kine');
+    await tap(sec('diagnostic_kine').locator('.be-draft-btn'));
+    await page.waitForTimeout(300);
+    await open1('objectifs');
+    await type(f1('objectifs', 'court_terme').locator('textarea'), '• Diminuer la douleur\n• Récupérer une élévation complète');
+    await open1('plan_traitement');
+    for (const t of ['Éducation thérapeutique / conseils', 'Thérapie manuelle / mobilisations', 'Renforcement musculaire', 'Programme d\'auto-rééducation']) {
+      await tap(c1('plan_traitement', 'techniques', t));
+    }
+    await type(f1('plan_traitement', 'frequence').locator('input'), '2 séances / semaine');
+    await type(f1('plan_traitement', 'nb_seances').locator('input'), '12');
+    await capturePdf(page, async () => { await tap(page.locator('.be-footer-pdf')); count('touchers'); }, 't9-bilan-v1-comparaison');
+    phase = 'hors bilan';
+    const v1c = counts.V1;
+    const g = JSON.parse(fs.readFileSync(path.join(L.OUT, 't9-touchers.json'), 'utf8')).total;
+    console.log(`\n=== Comparaison (même bilan, sans QuickDASH) : vue guidée ${g.sansQuestionnaire} touchers / ${g.saisies} saisies — vue complète V1 ${v1c.touchers} touchers / ${v1c.saisies} saisies ===`);
+    fs.writeFileSync(path.join(L.OUT, 't9-touchers.json'), JSON.stringify({ counts, total: g, v1: v1c }, null, 1));
+    check('G12.1', `Vue guidée plus économe que la vue complète (${g.sansQuestionnaire} contre ${v1c.touchers} touchers sans questionnaire ; création du bilan incluse côté guidé)`, g.sansQuestionnaire < v1c.touchers);
+
     const errs = errors.filter(e => !/Service Worker registration blocked|willReadFrequently/.test(e));
     check('G10.1', 'Aucune erreur console', errs.length === 0, errs.slice(0, 3).join(' || '));
   } catch (e) {

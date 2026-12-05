@@ -45,7 +45,7 @@ check('X1.3', 'Content-Security-Policy présente (meta)', /Content-Security-Poli
         data: { prescription: { motif: pl, mention: [pl, 'domicile'] }, anamnese: { mode_debut: pl }, epaule_amplitudes: { actives: { [pl]: { g: pl } } },
           douleur: { localisation: { marks: [{ x: 0.5, y: 0.5, view: 'face', kind: pl, intensity: pl }] } } } });
     }, payload);
-    for (const hash of ['#/', '#/patient/' + encodeURIComponent('xss"><b>'), '#/bilan/' + encodeURIComponent('b"><img src=x onerror=window.__xss=7>'), '#/reglages']) {
+    for (const hash of ['#/', '#/patient/' + encodeURIComponent('xss"><b>'), '#/bilan/' + encodeURIComponent('b"><img src=x onerror=window.__xss=7>') + '/complet', '#/bilan/' + encodeURIComponent('b"><img src=x onerror=window.__xss=7>'), '#/reglages']) {
       await page.goto(L.BASE + hash); await page.waitForTimeout(1200);
       await page.evaluate(() => { document.querySelectorAll('.be-section-head').forEach(b => b.click()); });
       await page.waitForTimeout(500);
@@ -55,7 +55,7 @@ check('X1.3', 'Content-Security-Policy présente (meta)', /Content-Security-Poli
     const tel = await page.goto(L.BASE + '#/patient/' + encodeURIComponent('xss"><b>')).then(() => page.waitForTimeout(800)).then(() => page.locator('a[href^="tel:"]').getAttribute('href').catch(() => null));
     check('X2.2', 'Lien téléphone : schéma tel: forcé', !tel || tel.startsWith('tel:'), tel);
     // PDF with payloads
-    await page.goto(L.BASE + '#/bilan/' + encodeURIComponent('b"><img src=x onerror=window.__xss=7>')); await page.waitForSelector('.be-root');
+    await page.goto(L.BASE + '#/bilan/' + encodeURIComponent('b"><img src=x onerror=window.__xss=7>') + '/complet'); await page.waitForSelector('.be-root');
     const got = await Promise.all([page.waitForEvent('download', { timeout: 20000 }), page.click('.be-footer-pdf')]).then(() => true).catch(() => false);
     check('X2.3', 'PDF généré avec charges hostiles (logo javascript:, signature data:text/html, kind inconnu)', got, (await page.locator('.toast').allTextContents()).join(' | '));
     const extReq = requests.filter(r => !r.url.startsWith(L.BASE) && !/^(blob|data):/.test(r.url));

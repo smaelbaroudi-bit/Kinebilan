@@ -7,7 +7,7 @@ const { check } = L;
   const db = (fn, ...a) => page.evaluate(async ([fn, a]) => (await import('./js/db.js'))[fn](...a), [fn, a]);
   const p = await db('savePatient', { nom: 'Double' });
   const b = await db('saveBilan', { patientId: p.id, type: 'initial', date: '2026-11-19', modules: ['epaule'], data: {} });
-  await page.goto(L.BASE + '#/bilan/' + b.id); await page.waitForSelector('.be-root'); await page.waitForTimeout(300);
+  await page.goto(L.BASE + '#/bilan/' + b.id + '/complet'); await page.waitForSelector('.be-root'); await page.waitForTimeout(300);
   let n = 0; page.on('download', () => n++);
   await page.evaluate(() => { const x = document.querySelector('.be-footer-pdf'); x.click(); x.click(); });
   await page.waitForTimeout(4000);

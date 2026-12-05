@@ -11,7 +11,7 @@ const path = require('path');
   for (const [name, motifReps, medecin] of [['realiste', 30, 'Dr Marie-Claire Dupont-Lefèbvre, chirurgienne orthopédiste, Clinique du Parc'], ['tres-long-motif', 90, 'Dr Dupont'], ['mot-long', 2, 'Dr ' + 'x'.repeat(70)]]) {
     const p = await db('savePatient', { nom: 'Le Bihan de Kerguelen de La Villemarqué', prenom: 'Anne-Sophie Marie Joséphine', dateNaissance: '1980-01-01', profession: 'Professeure des écoles en réseau d’éducation prioritaire', medecinPrescripteur: medecin });
     const b = await db('saveBilan', { patientId: p.id, type: 'initial', date: '2026-11-19', modules: [], data: { prescription: { motif: para.repeat(motifReps), diagnostic_medical: 'Tendinopathie' } } });
-    await page.goto(L.BASE + '#/bilan/' + b.id); await page.waitForSelector('.be-root'); await page.waitForTimeout(300);
+    await page.goto(L.BASE + '#/bilan/' + b.id + '/complet'); await page.waitForSelector('.be-root'); await page.waitForTimeout(300);
     const pdf = await capturePdf(page, () => page.click('.be-footer-pdf'), 'E3b-' + name);
     const txt = execSync(`pdftotext "${pdf.path}" -`).toString().replace(/\s+/g, ' ');
     const n = (txt.match(/retentissement sur le sommeil\./g) || []).length;

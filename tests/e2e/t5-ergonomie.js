@@ -17,7 +17,7 @@ async function screens(page, tag) {
   out.formPatient = await L.audit(page); await shot(page, `51-${tag}-form-patient`);
   await go('#/patient/' + encodeURIComponent(ids.patientId), 'patient');
   out.fiche = await L.audit(page); await shot(page, `52-${tag}-fiche`);
-  await go('#/bilan/' + encodeURIComponent(ids.bilan1Id));
+  await go('#/bilan/' + encodeURIComponent(ids.bilan1Id) + '/complet');
   out.editeurPrescription = await L.audit(page); await shot(page, `53-${tag}-editeur`);
   await openSection(page, 'douleur'); await page.waitForTimeout(400);
   out.editeurDouleur = await L.audit(page); await shot(page, `54-${tag}-douleur`);
@@ -50,7 +50,7 @@ async function screens(page, tag) {
       report[tag] = await screens(page, tag);
       if (colorScheme === 'dark') {
         // contrast sample: text vs background of common elements
-        await page.goto(L.BASE + '#/bilan/' + encodeURIComponent(ids.bilan1Id)); await page.waitForSelector('.be-root'); await page.waitForTimeout(300);
+        await page.goto(L.BASE + '#/bilan/' + encodeURIComponent(ids.bilan1Id) + '/complet'); await page.waitForSelector('.be-root'); await page.waitForTimeout(300);
         await openSection(page, 'epaule_amplitudes');
         report[tag].contrast = await page.evaluate(() => {
           const lum = c => { const m = c.match(/[\d.]+/g).map(Number); const [r, g, b] = m.slice(0, 3).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };

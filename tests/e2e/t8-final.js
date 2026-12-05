@@ -46,7 +46,7 @@ const DATA_INIT = {
 
     // choice sheet
     await page.evaluate(() => { window.__pdfMode = 'manual'; });
-    await page.goto(L.BASE + '#/bilan/' + bI.id); await page.waitForSelector('.be-root'); await page.waitForTimeout(400);
+    await page.goto(L.BASE + '#/bilan/' + bI.id + '/complet'); await page.waitForSelector('.be-root'); await page.waitForTimeout(400);
     await page.evaluate(() => { window.__pdfMode = 'manual'; });
     await page.click('.be-footer-pdf'); await page.waitForSelector('.pdf-choice'); await page.waitForTimeout(350);
     const choices = await page.locator('.pdf-choice .pdf-choice-title').allTextContents();
@@ -62,7 +62,7 @@ const DATA_INIT = {
     const cI = await capturePdf(page, () => page.click('.be-footer-pdf'), 'F-complet-initial');
     check('F1.5', 'Bilan complet initial : plusieurs pages, page 1 = synthèse', pages(cI.path) >= 2, `${pages(cI.path)} p.`);
     // final
-    await page.goto(L.BASE + '#/bilan/' + bF.id); await page.waitForSelector('.be-root'); await page.waitForTimeout(400);
+    await page.goto(L.BASE + '#/bilan/' + bF.id + '/complet'); await page.waitForSelector('.be-root'); await page.waitForTimeout(400);
     await page.evaluate(() => { window.__pdfMode = 'synthese'; });
     const sF = await capturePdf(page, () => page.click('.be-footer-pdf'), 'F-synthese-final');
     const tSF = txt(sF.path);
@@ -119,7 +119,7 @@ const DATA_INIT = {
       check('F5.0', 'pdfmake non chargé par la page au démarrage (OPT-1)', !requests.some(r => /pdfmake/.test(r.url) && r.type === 'script'), pdfmakeAtStart ? 'requête vue' : '');
       await context.setOffline(true);
       await page.reload(); await waitView(page, 'patients');
-      await page.goto(L.BASE + '#/bilan/' + b.id); await page.waitForSelector('.be-root', { timeout: 8000 }).catch(() => {});
+      await page.goto(L.BASE + '#/bilan/' + b.id + '/complet'); await page.waitForSelector('.be-root', { timeout: 8000 }).catch(() => {});
       check('F5.1', 'Hors ligne (1 visite) : éditeur', await page.locator('.be-root').count() === 1);
       const ok1 = await Promise.all([page.waitForEvent('download', { timeout: 20000 }), page.click('.be-footer-pdf')]).then(() => true).catch(() => false);
       check('F5.2', 'Hors ligne : PDF bilan (pdfmake chargé à la demande depuis le cache)', ok1, (await page.locator('.toast').allTextContents()).join(' | '));
@@ -140,7 +140,7 @@ const DATA_INIT = {
       const v0 = await page.evaluate(async () => (await caches.keys()).join(','));
       const p = await page.evaluate(async () => (await import('./js/db.js')).savePatient({ nom: 'Avant MAJ' }));
       const b = await page.evaluate(async (pid) => (await import('./js/db.js')).saveBilan({ patientId: pid, type: 'initial', date: '2026-11-20', modules: [], data: {} }), p.id);
-      await page.goto(base + '#/bilan/' + b.id); await page.waitForSelector('.be-root'); await page.waitForTimeout(400);
+      await page.goto(base + '#/bilan/' + b.id + '/complet'); await page.waitForSelector('.be-root'); await page.waitForTimeout(400);
       check('F6.0', 'Pas de bandeau sans nouvelle version', await page.locator('.update-banner').count() === 0);
       // publish a "new version" in the served copy
       fs.appendFileSync(path.join(root, 'css/app.css'), '\n/* qa maj */\n');

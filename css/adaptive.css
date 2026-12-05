@@ -40,6 +40,7 @@
 }
 .ba-crumb:hover { background: var(--color-primary-soft, #e0f2f0); }
 .ba-crumb-sep { color: var(--color-muted, #5b6b70); }
+.ba-crumb-side { min-width: var(--tap, 44px); }
 .ba-crumb-edit { min-width: var(--tap, 44px); text-decoration: none; font-size: 18px; }
 .ba-crumb-empty { color: var(--color-warning, #b45309); text-decoration-color: currentColor; }
 .ba-step-title { font-size: 1.15rem; margin: 0; display: flex; align-items: center; gap: 6px; }
@@ -115,7 +116,8 @@
 .ba-next, .ba-end-pdf { min-height: 52px; font-size: 16px; font-weight: 700; }
 .ba-footer .be-prog-btn { flex: 1 1 0; }
 .ba-footer .ba-footer-pdf { flex: 0 0 auto; min-width: 64px; color: var(--color-primary, #0f766e); border-color: var(--color-primary, #0f766e); font-weight: 700; }
-.ba-footer .ba-footer-next, .ba-footer .be-status-btn { flex: 0 0 auto; min-width: 112px; }
+.ba-footer .btn { padding: 0 var(--space-2, 8px); }
+.ba-footer .ba-footer-next, .ba-footer .be-status-btn { flex: 0 0 auto; min-width: 104px; }
 .ba-footer .btn[hidden] { display: none; }
 .ba-end-status { min-height: var(--tap, 44px); }
 

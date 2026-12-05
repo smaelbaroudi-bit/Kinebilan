@@ -153,7 +153,7 @@ const norm = d => JSON.stringify({
     const orphan = after2.bilans.find(b => b.id === 'b-x');
     if (orphan) {
       await page.goto(L.BASE + '#/'); await waitView(page, 'patients');
-      await page.goto(L.BASE + '#/bilan/b-x'); await page.waitForTimeout(1500);
+      await page.goto(L.BASE + '#/bilan/b-x/complet'); await page.waitForTimeout(1500);
       await shot(page, '22-bilan-corrompu');
       const content = await page.locator('#app').textContent();
       check('B4.10', 'Bilan importé corrompu (data non-objet, patient inconnu) : écran ne plante pas', !/Une erreur est survenue/.test(content) && await page.locator('.be-root, .be-error').count() > 0, content.slice(0, 120));

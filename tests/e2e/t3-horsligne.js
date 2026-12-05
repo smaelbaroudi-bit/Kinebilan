@@ -31,7 +31,7 @@ async function cachedUrls(page) {
       await page.evaluate(async d => (await import('./js/db.js')).importAll(d, { merge: false }), seed);
       await page.goto(L.BASE + '#/reglages'); await waitView(page, 'settings'); await page.waitForTimeout(500);
       await page.goto(L.BASE + '#/patient/' + encodeURIComponent(ids.patientId)); await waitView(page, 'patient');
-      await page.goto(L.BASE + '#/bilan/' + encodeURIComponent(ids.bilan2Id)); await page.waitForSelector('.be-root');
+      await page.goto(L.BASE + '#/bilan/' + encodeURIComponent(ids.bilan2Id) + '/complet'); await page.waitForSelector('.be-root');
       await page.waitForTimeout(300);
       await Promise.all([page.waitForEvent('download'), page.click('.be-footer-pdf')]);
       const sameOrigin = requests.filter(r => r.url.startsWith(L.BASE));
@@ -72,7 +72,7 @@ async function cachedUrls(page) {
       await page.goto(L.BASE + '#/patient/' + encodeURIComponent(ids.patientId));
       const okPat = await page.waitForSelector('#app .view[data-route="patient"] .card', { timeout: 8000 }).then(() => true).catch(() => false);
       check('O2.2', 'Hors ligne après 1re visite : fiche patient', okPat);
-      await page.goto(L.BASE + '#/bilan/' + encodeURIComponent(ids.bilan1Id));
+      await page.goto(L.BASE + '#/bilan/' + encodeURIComponent(ids.bilan1Id) + '/complet');
       await page.waitForTimeout(3000);
       const okEd = await page.locator('.be-root').count();
       const txt = await page.locator('#app').textContent();
@@ -106,7 +106,7 @@ async function cachedUrls(page) {
       await page.evaluate(async d => (await import('./js/db.js')).importAll(d, { merge: false }), seed);
       await page.reload(); await waitView(page, 'patients');
       await page.goto(L.BASE + '#/reglages'); await waitView(page, 'settings'); await page.waitForTimeout(500);
-      await page.goto(L.BASE + '#/bilan/' + encodeURIComponent(ids.bilan2Id)); await page.waitForSelector('.be-root'); await page.waitForTimeout(300);
+      await page.goto(L.BASE + '#/bilan/' + encodeURIComponent(ids.bilan2Id) + '/complet'); await page.waitForSelector('.be-root'); await page.waitForTimeout(300);
       await Promise.all([page.waitForEvent('download'), page.click('.be-footer-pdf')]);
       await page.waitForTimeout(800);
       await context.setOffline(true);

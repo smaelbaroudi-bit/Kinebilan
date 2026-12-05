@@ -144,9 +144,9 @@ const chip = (page, sec, fld, label) => fieldIn(page, sec, fld).locator('button.
     await page.waitForSelector('.sheet input[name="bilan-type"]'); await page.waitForTimeout(300);
     await page.fill('.sheet input[type="date"]', '2026-11-05');
     await page.click('.sheet button[type="submit"]');
-    await page.waitForSelector('.be-root', { timeout: 10000 });
+    await L.toFullView(page);
     await page.waitForTimeout(300);
-    const bilan1Id = decodeURIComponent(page.url().split('#/bilan/')[1]);
+    const bilan1Id = decodeURIComponent(page.url().split('#/bilan/')[1].split('/')[0]);
     await shot(page, '06-editeur-initial');
 
     // prescription (open by default)
@@ -371,8 +371,8 @@ const chip = (page, sec, fld, label) => fieldIn(page, sec, fld).locator('button.
     check('S6.2', 'Indication des modules pré-cochés', /pré-cochés \(3\)/.test(hint), hint);
     await page.fill('.sheet input[type="date"]', '2026-11-19');
     await page.click('.sheet button[type="submit"]');
-    await page.waitForSelector('.be-root'); await page.waitForTimeout(400);
-    const bilan2Id = decodeURIComponent(page.url().split('#/bilan/')[1]);
+    await L.toFullView(page); await page.waitForTimeout(400);
+    const bilan2Id = decodeURIComponent(page.url().split('#/bilan/')[1].split('/')[0]);
     const b2 = await idb(page, 'bilans', bilan2Id);
     check('S6.3', 'Bilan intermédiaire : modules du précédent pré-cochés', JSON.stringify(b2.modules) === JSON.stringify(['epaule', 'rachis_cervical', 'geriatrie']), JSON.stringify(b2.modules));
     await shot(page, '10-editeur-intermediaire');
@@ -433,8 +433,8 @@ const chip = (page, sec, fld, label) => fieldIn(page, sec, fld).locator('button.
     await page.waitForSelector('.sheet .action-list'); await page.waitForTimeout(300);
     await shot(page, '11-actions-bilan');
     await page.locator('.sheet .action-list button', { hasText: 'Dupliquer' }).click();
-    await page.waitForSelector('.be-root'); await page.waitForTimeout(400);
-    const dupId = decodeURIComponent(page.url().split('#/bilan/')[1]);
+    await L.toFullView(page); await page.waitForTimeout(400);
+    const dupId = decodeURIComponent(page.url().split('#/bilan/')[1].split('/')[0]);
     const dup = await idb(page, 'bilans', dupId);
     check('S8.1', 'Duplication : nouveau bilan brouillon avec données copiées', dup && dup.id !== bilan2Id && dup.status === 'brouillon' && dup.data?.epaule_amplitudes?.actives?.flexion?.d === 150, dup && `${dup.type} ${dup.date}`);
     await page.click('.be-back');

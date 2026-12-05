@@ -33,7 +33,7 @@ async function seed(page) {
     await page.goto(L.BASE + '#/'); await waitView(page, 'patients');
     ids = await seed(page);
     fs.writeFileSync(path.join(L.OUT, 'ids-v1.json'), JSON.stringify({ patientId: ids.p.id, bilanId: ids.b.id }));
-    await page.goto(L.BASE + '#/bilan/' + ids.b.id); await page.waitForSelector('.be-root'); await page.waitForTimeout(600);
+    await page.goto(L.BASE + '#/bilan/' + ids.b.id + '/complet'); await page.waitForSelector('.be-root'); await page.waitForTimeout(600);
     const secs = await page.locator('.be-sections .be-section').evaluateAll(els => els.map(e => e.dataset.sectionId));
     check('V1.1', 'Bilan INITIAL : section « Traitement effectué et évolution » non proposée (réservée intermédiaire/final)', !secs.includes('suivi'), `sections : ${secs.slice(0, 4).join(',')}…`);
     // red flags
@@ -93,14 +93,14 @@ async function seed(page) {
     // empty bilan -> draft warning
     const pe = await db(page, 'savePatient', { nom: 'Vide' });
     const be = await db(page, 'saveBilan', { patientId: pe.id, type: 'initial', date: '2026-11-19', modules: [], data: {} });
-    await page.goto(L.BASE + '#/bilan/' + be.id); await page.waitForSelector('.be-root'); await page.waitForTimeout(400);
+    await page.goto(L.BASE + '#/bilan/' + be.id + '/complet'); await page.waitForSelector('.be-root'); await page.waitForTimeout(400);
     await openSection(page, 'conclusion');
     await page.locator('#be-sec-conclusion .be-draft-btn').click(); await page.waitForTimeout(600);
     const tw = await page.locator('.toast').allTextContents();
     check('V3.5', 'Brouillon sur bilan vide : message « pas assez de données », rien d’inventé', tw.some(t => /Pas assez de données/.test(t)) || !(await idb(page, 'bilans', be.id)).data.conclusion, tw.join(' | '));
     // intermediate: suivi + unexpected evolution alert
     const bi = await db(page, 'saveBilan', { patientId: ids.p.id, type: 'intermediaire', date: '2026-11-19', modules: ['epaule', 'geriatrie'], data: {} });
-    await page.goto(L.BASE + '#/bilan/' + bi.id); await page.waitForSelector('.be-root'); await page.waitForTimeout(500);
+    await page.goto(L.BASE + '#/bilan/' + bi.id + '/complet'); await page.waitForSelector('.be-root'); await page.waitForTimeout(500);
     const secs2 = await page.locator('.be-sections .be-section').evaluateAll(els => els.map(e => e.dataset.sectionId));
     check('V4.1', 'Bilan intermédiaire : section « Traitement effectué et évolution » présente', secs2.includes('suivi'));
     await openSection(page, 'suivi');
@@ -120,7 +120,7 @@ async function seed(page) {
     check('V4.5', 'PDF intermédiaire : section suivi imprimée (séances effectuées, résultats)', /10/.test(ti) && /Gain de 50/.test(ti) && /Traitement effectué/.test(ti));
     check('V4.6', 'PDF : « Aucun signe d’évolution inattendue » imprimé tel quel (pas d’alerte)', /Aucun signe d.évolution inattendue/.test(ti));
     // PDF initial content check (red flag, drafts)
-    const pdfB = await capturePdf(page, async () => { await page.goto(L.BASE + '#/bilan/' + ids.b.id); await page.waitForSelector('.be-root'); await page.waitForTimeout(500); await page.click('.be-footer-pdf'); }, 'V3-initial-brouillons');
+    const pdfB = await capturePdf(page, async () => { await page.goto(L.BASE + '#/bilan/' + ids.b.id + '/complet'); await page.waitForSelector('.be-root'); await page.waitForTimeout(500); await page.click('.be-footer-pdf'); }, 'V3-initial-brouillons');
     const tb = pdfText(pdfB.path);
     fs.writeFileSync(path.join(L.OUT, 'V3-initial-brouillons.txt'), tb);
     check('V3.6', 'PDF bilan : drapeau rouge, diagnostic et conclusion présents', /cancer/i.test(tb) && /Texte du praticien/.test(tb) && tb.includes(concl.split('\n')[0].slice(0, 30)));
@@ -264,7 +264,7 @@ async function seed(page) {
       await context.setOffline(true);
       await page.reload();
       check('V7.1', `Hors ligne (1 visite, cache ${ver}, ${nCached} entrées) : liste`, await page.waitForSelector('#app .view[data-route="patients"]', { timeout: 8000 }).then(() => true).catch(() => false));
-      await page.goto(L.BASE + '#/bilan/' + s.b.id); await page.waitForTimeout(2500);
+      await page.goto(L.BASE + '#/bilan/' + s.b.id + '/complet'); await page.waitForTimeout(2500);
       check('V7.2', 'Hors ligne : éditeur de bilan', await page.locator('.be-root').count() === 1, (await page.locator('#app').textContent()).slice(0, 80));
       const okPdf = await Promise.all([page.waitForEvent('download', { timeout: 15000 }), page.click('.be-footer-pdf')]).then(() => true).catch(() => false);
       check('V7.3', 'Hors ligne : PDF bilan', okPdf, (await page.locator('.toast').allTextContents()).join(' | '));

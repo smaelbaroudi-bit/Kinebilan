@@ -202,7 +202,7 @@ export async function renderBilanEditor(container, { bilanId, onExit, onPdf, onG
       && !confirm(`Désactiver le module « ${mod.title} » ?\nLes données saisies sont conservées mais ne seront plus affichées ni imprimées.`)) {
       return;
     }
-    update({ modules: active ? session.bilan.modules.filter(id => id !== mod.id) : [...bilan.modules, mod.id] });
+    update({ modules: active ? session.bilan.modules.filter(id => id !== mod.id) : [...session.bilan.modules, mod.id] });
     renderModules();
     renderSections();
   }

@@ -66,7 +66,7 @@ async function shot(page, name, opts = {}) {
 // Wait for the app to render a route
 async function goto(page, hash = '#/') {
   await page.goto(BASE + hash);
-  await page.waitForSelector('#app .view, #app .be-root', { timeout: 10000 });
+  await page.waitForSelector('#app .view, #app .be-root, #app .ba-root', { timeout: 10000 });
   await page.waitForTimeout(150);
 }
 
@@ -155,6 +155,14 @@ async function capturePdf(page, trigger, name) {
 }
 
 // Editor helpers
+// V1.1: #/bilan/:id opens the guided editor; the V1 accordion editor is on #/bilan/:id/complet.
+async function toFullView(page) {
+  await page.waitForSelector('.ba-root', { timeout: 10000 });
+  const id = decodeURIComponent(page.url().split('#/bilan/')[1].split('/')[0]);
+  await page.goto(BASE + '#/bilan/' + encodeURIComponent(id) + '/complet');
+  await page.waitForSelector('.be-root', { timeout: 10000 });
+  return id;
+}
 async function openSection(page, sectionId) {
   const card = page.locator(`#be-sec-${sectionId}`);
   await card.waitFor({ timeout: 5000 });
@@ -179,4 +187,4 @@ async function idb(page, store, key) {
   }), [store, key]);
 }
 
-module.exports = { BASE, OUT, launch, attach, shot, goto, waitView, audit, makePng, capturePdf, openSection, fieldIn, idb, check, results, saveResults };
+module.exports = { toFullView, BASE, OUT, launch, attach, shot, goto, waitView, audit, makePng, capturePdf, openSection, fieldIn, idb, check, results, saveResults };

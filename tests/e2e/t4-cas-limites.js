@@ -20,7 +20,7 @@ async function dbCall(page, fn, ...args) {
     // ---------- E1 : bilan vide, patient minimal, aucun réglage cabinet ----------
     const pMin = await dbCall(page, 'savePatient', { nom: 'Vide' });
     const bEmpty = await dbCall(page, 'saveBilan', { patientId: pMin.id, type: 'initial', date: '2026-11-19', modules: [], data: {} });
-    await page.goto(L.BASE + '#/bilan/' + bEmpty.id); await page.waitForSelector('.be-root'); await page.waitForTimeout(300);
+    await page.goto(L.BASE + '#/bilan/' + bEmpty.id + '/complet'); await page.waitForSelector('.be-root'); await page.waitForTimeout(300);
     check('E1.0', 'Éditeur : patient sans date de naissance → pas d’âge affiché', !/ans/.test(await page.locator('.be-name').textContent()), await page.locator('.be-name').textContent());
     const e1 = await capturePdf(page, () => page.click('.be-footer-pdf'), 'E1-bilan-vide');
     const t1 = pdfText(e1.path);
@@ -30,7 +30,7 @@ async function dbCall(page, fn, ...args) {
 
     // ---------- E2 : patient sans date de naissance + gériatrie ----------
     const bGer = await dbCall(page, 'saveBilan', { patientId: pMin.id, type: 'initial', date: '2026-11-19', modules: ['geriatrie'], data: {} });
-    await page.goto(L.BASE + '#/bilan/' + bGer.id); await page.waitForSelector('.be-root'); await page.waitForTimeout(300);
+    await page.goto(L.BASE + '#/bilan/' + bGer.id + '/complet'); await page.waitForSelector('.be-root'); await page.waitForTimeout(300);
     await openSection(page, 'geriatrie_tests');
     await fieldIn(page, 'geriatrie_tests', 'vitesse_marche').locator('input').fill('0,7');
     const gi = await fieldIn(page, 'geriatrie_tests', 'vitesse_marche').locator('.f-interpret').textContent();
@@ -54,7 +54,7 @@ async function dbCall(page, fn, ...args) {
       dateNaissance: '1940-02-29', profession: longWord, medecinPrescripteur: 'Dr ' + 'Abcdefghijklmnopqrstuvwxyz'.repeat(4), notes: longPara,
     });
     const bLong = await dbCall(page, 'saveBilan', { patientId: pLong.id, type: 'initial', date: '2026-11-19', modules: ['epaule'], data: {} });
-    await page.goto(L.BASE + '#/bilan/' + bLong.id); await page.waitForSelector('.be-root'); await page.waitForTimeout(300);
+    await page.goto(L.BASE + '#/bilan/' + bLong.id + '/complet'); await page.waitForSelector('.be-root'); await page.waitForTimeout(300);
     await fieldIn(page, 'prescription', 'motif').locator('textarea').fill(longPara);
     await fieldIn(page, 'prescription', 'prescripteur').locator('input').fill(longWord);
     await openSection(page, 'anamnese');
@@ -86,7 +86,7 @@ async function dbCall(page, fn, ...args) {
     // ---------- E4 : 12 modules actifs ----------
     const p12 = await dbCall(page, 'savePatient', { nom: 'Douze', prenom: 'Modules', dateNaissance: '1960-06-15', sexe: 'M' });
     const b12 = await dbCall(page, 'saveBilan', { patientId: p12.id, type: 'initial', date: '2026-11-01', modules: [], data: {} });
-    await page.goto(L.BASE + '#/bilan/' + b12.id); await page.waitForSelector('.be-root'); await page.waitForTimeout(300);
+    await page.goto(L.BASE + '#/bilan/' + b12.id + '/complet'); await page.waitForSelector('.be-root'); await page.waitForTimeout(300);
     await openSection(page, '__modules');
     const chips = page.locator('#be-sec-__modules button.f-chip');
     const nChips = await chips.count();
@@ -153,7 +153,7 @@ async function dbCall(page, fn, ...args) {
 
     // ---------- E5 : logo corrompu ----------
     await dbCall(page, 'saveSettings', { nomCabinet: 'Cabinet logo cassé', logo: 'data:image/png;base64,AAAAAAAA', signature: 'data:image/png;base64,iVBORw0KGgo=' });
-    await page.goto(L.BASE + '#/bilan/' + bEmpty.id); await page.waitForSelector('.be-root'); await page.waitForTimeout(300);
+    await page.goto(L.BASE + '#/bilan/' + bEmpty.id + '/complet'); await page.waitForSelector('.be-root'); await page.waitForTimeout(300);
     const dlP = page.waitForEvent('download', { timeout: 15000 }).then(d => d).catch(() => null);
     await page.click('.be-footer-pdf');
     const d5 = await dlP;
@@ -171,14 +171,14 @@ async function dbCall(page, fn, ...args) {
     const obsOui = { oedeme: true, perim1_site: 'Genou', perim1_g: 40, perim1_d: 44 };
     await dbCall(page, 'saveBilan', { patientId: p6.id, type: 'initial', date: '2026-10-01', modules: [], data: { observation: obsOui } });
     const b6 = await dbCall(page, 'saveBilan', { patientId: p6.id, type: 'intermediaire', date: '2026-11-01', modules: [], data: { observation: { ...obsOui, oedeme: false, perim1_g: 38 } } });
-    await page.goto(L.BASE + '#/bilan/' + b6.id); await page.waitForSelector('.be-root'); await page.waitForTimeout(300);
+    await page.goto(L.BASE + '#/bilan/' + b6.id + '/complet'); await page.waitForSelector('.be-root'); await page.waitForTimeout(300);
     const e6 = await capturePdf(page, () => page.click('.be-footer-pdf'), 'E6-showif');
     const t6 = pdfText(e6.path);
     check('E6.1', 'Champs masqués par showIf (œdème = Non) non imprimés dans les sections', !/Périmètre 1 — repère/.test(t6));
     check('E6.2', 'Champs masqués par showIf exclus aussi du tableau d’évolution', !/Genou G/.test(t6), (t6.match(/.*Genou G.*/) || [''])[0].trim());
 
     // ---------- E7 : date de bilan effacée ----------
-    await page.goto(L.BASE + '#/bilan/' + b6.id); await page.waitForSelector('.be-root'); await page.waitForTimeout(300);
+    await page.goto(L.BASE + '#/bilan/' + b6.id + '/complet'); await page.waitForSelector('.be-root'); await page.waitForTimeout(300);
     await page.fill('.be-date', '');
     await page.waitForTimeout(900);
     const b7 = await idb(page, 'bilans', b6.id);
@@ -189,7 +189,7 @@ async function dbCall(page, fn, ...args) {
     check('E7.2', 'Bilan sans date : affichage de la liste cohérent (pas de date vide)', subs.every(s => /\d{2}\/\d{2}\/\d{4}/.test(s)), subs.join(' | '));
 
     // ---------- E8 : sommaire ouvert + retour navigateur ----------
-    await page.goto(L.BASE + '#/bilan/' + b6.id); await page.waitForSelector('.be-root'); await page.waitForTimeout(300);
+    await page.goto(L.BASE + '#/bilan/' + b6.id + '/complet'); await page.waitForSelector('.be-root'); await page.waitForTimeout(300);
     await page.click('.be-toc-btn'); await page.waitForTimeout(300);
     await shot(page, '44-sommaire');
     await page.goBack(); await page.waitForTimeout(800);
@@ -199,13 +199,13 @@ async function dbCall(page, fn, ...args) {
     await page.evaluate(() => document.querySelectorAll('.be-sheet-backdrop').forEach(e => e.remove()));
 
     // ---------- E9 : saisie puis retour navigateur immédiat ----------
-    await page.goto(L.BASE + '#/bilan/' + b6.id); await page.waitForSelector('.be-root'); await page.waitForTimeout(300);
+    await page.goto(L.BASE + '#/bilan/' + b6.id + '/complet'); await page.waitForSelector('.be-root'); await page.waitForTimeout(300);
     await fieldIn(page, 'prescription', 'motif').locator('textarea').fill('Saisie juste avant retour');
     await page.goBack(); await page.waitForTimeout(1200);
     const b9 = await idb(page, 'bilans', b6.id);
     check('E9.1', 'Saisie puis retour navigateur (< 600 ms) : valeur sauvegardée', b9.data?.prescription?.motif === 'Saisie juste avant retour');
     // visibilitychange hidden -> flush
-    await page.goto(L.BASE + '#/bilan/' + b6.id); await page.waitForSelector('.be-root'); await page.waitForTimeout(300);
+    await page.goto(L.BASE + '#/bilan/' + b6.id + '/complet'); await page.waitForSelector('.be-root'); await page.waitForTimeout(300);
     await fieldIn(page, 'prescription', 'motif').locator('textarea').fill('Avant mise en arrière-plan');
     await page.evaluate(() => { Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
     await page.waitForTimeout(150);
@@ -226,7 +226,7 @@ async function dbCall(page, fn, ...args) {
     const futur = await page.locator('#app').textContent();
     check('E10.3', 'Date de naissance future refusée (ou âge non négatif)', !/-\d+ ans/.test(futur), (futur.match(/-?\d+ ans[^·]*/) || [''])[0]);
     // double-tap PDF
-    await page.goto(L.BASE + '#/bilan/' + bEmpty.id); await page.waitForSelector('.be-root'); await page.waitForTimeout(300);
+    await page.goto(L.BASE + '#/bilan/' + bEmpty.id + '/complet'); await page.waitForSelector('.be-root'); await page.waitForTimeout(300);
     let nd = 0; page.on('download', () => nd++);
     await page.click('.be-footer-pdf'); await page.click('.be-pdf-btn');
     await page.waitForTimeout(4000);

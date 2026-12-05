@@ -16,6 +16,13 @@ réorientation vers le genou sans perte de données, vue complète, PDF), affich
 bilan type (`out/t10-touchers.json`) et enregistre des captures 360×740 de chaque étape dans `captures-v1.1/`
 (pages entières : `out/t10-*-page.png`). Lancer seul : servir le dépôt (`python3 -m http.server 8765`) puis `node t10-adaptatif.js`.
 
+**Recette V1.1 :** `t11-recette-v1.1.js` (`docs/rapports/recette-qa-v1.1.md`) : 10 parcours de profils, « Je ne sais pas
+encore », réorientations multiples sans perte (écran + PDF), bilan V1 ouvert en vue guidée, intermédiaire / final,
+côté, raccourcis, alerte, pré-remplissages, programme, sauvegarde chiffrée, hors ligne (SW), 320 / 360 px, accessibilité,
+mesure des touchers de 3 bilans courants (vue guidée / vue complète, `out/t11-mesures.json`). `SECTIONS=A,C` limite
+les parties ; `KB_ROOT_V10=<instantané de b93521f>` ajoute la partie D2 (bilan créé par la vraie V1.0 puis ouvert en V1.1,
+même origine). `KB_ROOT` doit désigner la copie servie sur `KB_URL`.
+
 **Limites :** ces scripts ne remplacent pas la check-list sur vrais téléphones (`docs/CHECKLIST_TELEPHONE.md`).
 
 **Fiche papier (V1.1) :** `t9-fiche-papier.js` (fiche vierge et pré-remplie, noms et réglages très longs, logo ;

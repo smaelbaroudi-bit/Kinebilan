@@ -14,7 +14,7 @@ sleep 1
 export KB_URL="http://127.0.0.1:$PORT/" KB_ROOT="$SNAP"
 mkdir -p "$QA/out"; echo "$REV" > "$QA/out/REVISION"
 cd "$QA"
-for t in t1-parcours t2-sauvegarde t3-horsligne t4-cas-limites t4b-texte-long-realiste t4c-double-pdf t5-ergonomie t6-securite t7-v1 t10-adaptatif; do
+for t in t1-parcours t2-sauvegarde t3-horsligne t4-cas-limites t4b-texte-long-realiste t4c-double-pdf t5-ergonomie t6-securite t7-v1 t9-fiche-papier t10-adaptatif t11-recette-v1.1; do
   [ -f "$t.js" ] || continue
   echo "=== $t ($REV)"; timeout 600 node "$t.js" > "out/$t.log" 2>&1; tail -1 "out/$t.log"
 done

@@ -310,3 +310,134 @@ export async function encryptJSON(obj, password)  // -> { app:'kinebilan', forma
 export async function decryptJSON(envelope, password) // -> obj ; lève Error('MOT_DE_PASSE') si invalide
 export function isEncrypted(dump)
 ```
+
+## V1.1 — Bilan adaptatif, gain de temps, fiche papier
+
+Validé par l'utilisateur le 05/12/2026 (arborescence 4 étapes, liste complète des profils, profils aussi
+pour les « autres bilans », fiche papier vierge + pré-remplie). Version de référence avant travaux : V1.0
+(tag `v1.0`, commit b93521f). **Aucune fonctionnalité V1 n'est supprimée** : l'éditeur V1 en accordéon reste
+accessible (« Vue complète »), les PDF, le programme, la sauvegarde, l'évolution et les alertes sont inchangés.
+
+### Principe : un moteur de présentation, pas un nouveau stockage
+
+Les valeurs restent stockées dans `bilan.data[sectionId][fieldId]`, **avec les identifiants existants**.
+Le bilan adaptatif ne fait que *choisir et ordonner* les champs à afficher. Conséquences :
+- un bilan V1 s'ouvre dans le nouveau moteur sans migration ;
+- PDF, indicateurs, alertes et sauvegarde continuent de fonctionner sans modification de format ;
+- toute section affichée par le moteur doit appartenir à `getSectionsForBilan(bilan)` (tronc commun +
+  modules de `bilan.modules`), sinon elle ne serait pas imprimée.
+
+### Données ajoutées
+
+```js
+bilan.orientation = {            // facultatif (absent des bilans V1)
+  zone: 'membre_sup' | 'membre_inf' | 'rachis' | 'autres' | null,
+  articulation: 'epaule' | 'coude' | 'poignet_main' | 'hanche' | 'genou' | 'cheville_pied'
+              | 'cervical' | 'dorsal' | 'lombaire'
+              | 'geriatrie' | 'neuro' | 'respiratoire' | 'perineologie' | 'atm' | null,
+  profil: '<id de profil>' | 'inconnu' | null,   // 'inconnu' = « Je ne sais pas encore » (dépistage)
+  cote: 'g' | 'd' | 'bilat' | null,             // côté atteint, demandé une seule fois
+  comparer: false,                              // true = afficher aussi le côté sain
+}
+```
+Nouveaux **champs** (ajoutés dans les sections existantes, ids nouveaux et uniques, tous facultatifs) :
+puces de motif, ancienneté, antécédents en puces, activités limitées en puces, questions propres aux profils
+(sections nouvelles `<module>_interrogatoire` dans les modules), nouveau module court `rachis_dorsal`.
+
+Options filtrables : une option de `checkboxes` peut porter `zones: ['rachis', …]` ou
+`articulations: ['epaule', …]` ; le moteur ne propose que les options pertinentes **plus celles déjà cochées**.
+
+### Profils — `js/schema/profiles/*.js` (Expert métier)
+
+```js
+// js/schema/profiles/index.js
+export const ZONES = [{ id: 'membre_sup', label: 'Membre supérieur', articulations: ['epaule', 'coude', 'poignet_main'] }, …];
+export const ARTICULATIONS = {
+  epaule: {
+    id: 'epaule', label: 'Épaule', zone: 'membre_sup', module: 'epaule', bilateral: true,
+    screening: [ref, …],          // « Je ne sais pas encore » : examen de dépistage
+    score: ref,                   // questionnaire par défaut de l'articulation
+    profils: ['epaule_tendinopathie', …],
+  }, …
+};
+export const PROFILES = { epaule_tendinopathie: Profile, … };
+
+Profile = {
+  id, articulation, label,
+  interrogatoire: [ref, …],       // questions propres au profil (étape 2, 3 à 6)
+  examen: [ref, …],               // amplitudes / force / tests essentiels (étape 3)
+  score: ref,                     // UN questionnaire recommandé
+  objectifs: ['texte court', …],  // suggestions (étape 4), 4 à 6
+  techniques: ['<valeur de plan_traitement.techniques>', …],
+  essentiel: [ref, …],            // facultatif : champs du tronc commun à remonter en essentiel
+}
+ref = 'sectionId.fieldId'                     // un champ entier
+    | 'sectionId.fieldId:sub1,sub2'           // sous-ensemble (rom : mouvements, mmt : muscles, tests : tests)
+    | 'sectionId.fieldId|passif'              // (rom) marqueur libre réservé, ignoré si inconnu
+```
+
+### Résolveur — `js/schema/adaptive.js` (pur, sans DOM, testé en node)
+
+```js
+export const STEPS = [
+  { id: 'orientation', title: 'Motif et orientation' },
+  { id: 'interrogatoire', title: 'Interrogatoire' },
+  { id: 'examen', title: 'Examen' },
+  { id: 'synthese', title: 'Synthèse et plan' },
+];
+export function modulesForOrientation(orientation) -> string[]          // ex. ['epaule']
+export function buildStepPlan(bilan, { patient } = {}) -> Plan
+Plan = { steps: [{ id, title, blocks: Block[] }], breadcrumb: [{ level, id, label }], profile: Profile|null }
+Block = {
+  id,                    // unique dans le plan
+  sectionId, title,
+  essential: Field[],    // clones dérivés des champs du schéma (même id), affichés par défaut
+  more: Field[],         // reste de la section non placé ailleurs (« + Plus d'éléments »), [] si rien
+  full: Field[],         // version complète à afficher quand « Plus » est ouvert (essential + more,
+                         // sous-éléments complets) — un champ n'est jamais rendu deux fois à l'écran
+  shortcuts: ['rom-normal' | 'mmt-5' | 'aucun-drapeau' | 'objectifs' | 'techniques' | 'diagnostic'],
+  suggestions?: { objectifs: string[], techniques: string[] },
+}
+```
+Règles du résolveur :
+1. Chaque champ (`sectionId.fieldId`) apparaît **dans un seul bloc** de tout le plan.
+2. **Un champ ou sous-élément rempli est toujours en `essential`** (jamais caché derrière « Plus »).
+3. Clones dérivés : `movements` / `muscles` / `tests` filtrés selon la ref ; `options` filtrées par
+   zone/articulation (options cochées conservées) ; pour un champ `bilateral`, `onlySides: ['d']`
+   selon `orientation.cote` (sauf `comparer: true`, `cote` bilat ou absent, ou valeur déjà saisie de l'autre côté).
+4. Sans orientation (bilan V1) ou `profil: 'inconnu'` : examen = `screening` de l'articulation ; sans
+   articulation : toutes les sections des modules actifs, en `essential` ce qui est rempli.
+5. Sections de modules hors orientation mais contenant des données : bloc « Éléments déjà saisis » en fin
+   d'étape 3 (masquer sans effacer).
+6. Étape 1 du bilan intermédiaire / final : essentiels de la section `suivi`.
+7. Redondances supprimées de l'essentiel : profession et prescripteur (pré-remplis depuis la fiche patient),
+   `anamnese.aides_techniques` (doublon de `fonctionnel.aides`), `diagnostic_kine.limitations/restrictions`
+   (brouillon automatique), `plan_traitement.nb_seances` (pré-rempli depuis `prescription.nb_seances`).
+
+### Rendu — `js/ui/form-renderer.js`
+- `sidesOf(field)` respecte `field.onlySides` (sous-ensemble de `['g','d']`). Format de valeur inchangé.
+- Aucune autre modification de format ; les clones dérivés se rendent avec `renderField`.
+
+### Éditeur adaptatif — `js/ui/bilan-adaptive.js` (Frontend)
+- Route `#/bilan/:id` → éditeur adaptatif ; `#/bilan/:id/complet` → éditeur V1 (accordéon) inchangé.
+  Bouton « Vue complète » / « Vue guidée » pour passer de l'un à l'autre.
+- Logique de session partagée (chargement, autosave 600 ms, brouillon de secours, flush, statut) extraite
+  dans `js/ui/bilan-session.js`, utilisée par les deux éditeurs (comportement V1 identique).
+- Barre d'étapes ①②③④ + fil d'Ariane cliquable « Membre supérieur › Épaule › Tendinopathie ✎ (D) ».
+- Changer d'orientation : `bilan.modules = union(modulesForOrientation, modules contenant des données,
+  modules ajoutés à la main)` — jamais d'effacement de données.
+- Raccourcis : « Aucun drapeau rouge » (option exclusive `aucun`), « Amplitudes normales » (remplit les
+  cases vides affichées avec la norme), « 5/5 partout » (cases vides affichées), objectifs suggérés (un
+  toucher ajoute/retire une ligne « • … » dans `objectifs.court_terme`), « Cocher les techniques suggérées »,
+  brouillon automatique du diagnostic à l'ouverture de l'étape 4 (champs vides seulement).
+- Pré-remplissage à la création/ouverture si vide : `anamnese.profession`, `prescription.prescripteur`
+  (fiche patient), `plan_traitement.nb_seances` (= `prescription.nb_seances`).
+
+### Fiche papier — `js/pdf/fiche-papier.js` (Backend / PDF)
+`buildPaperSheetDoc({ settings, patient = null }) -> docDefinition` : 1 page A4 exactement, noir et blanc,
+cases à cocher, échelles à entourer, lignes d'écriture. Vierge (`patient` null) ou pré-remplie (en-tête du
+cabinet + identité). Accès : liste des patients (« Fiche papier vierge ») et fiche patient (« Fiche papier
+pré-remplie »).
+
+### PDF existants
+Inchangés, sauf une ligne « Orientation : … » sous l'en-tête quand `bilan.orientation` est renseigné.

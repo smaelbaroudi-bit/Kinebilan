@@ -20,6 +20,7 @@
 | v0.1 (composants assemblés, avant V1) | 51d1d2a | Développée, recette QA en cours |
 | v0.9 (V1 complète avant recette finale) | 35c80d7 | Tests node 27/27 |
 | **V1.0** (recette QA finale : validée pour livraison) | 85a777b | Tests node 27/27 ; vrais téléphones : check-list à faire par l'utilisateur |
+| V1.0 publiée (dépôt dédié, tag `v1.0`) — référence avant V1.1 | b93521f | En ligne sur GitHub Pages |
 
 ## Arbitrages phase 3
 
@@ -32,3 +33,7 @@
 | 20/11/2026 | Import en fusion : un patient supprimé réapparaît si on réimporte une ancienne sauvegarde | Optimisation : signaler ; Sécurité : RGPD | V1 : comportement conservé et expliqué dans l'app ; suppressions mémorisées (tombstones) en V2 |
 | 20/11/2026 | pdfmake chargé à la demande ; mise à jour SW sur confirmation (« Recharger ») ; CACHE_VERSION = hash | Optimisation | Adopté (1er chargement 3G lente : 25,7 s → 8,9 s) |
 | 30/11/2026 | Séparation des projets | Utilisateur : une application d'exercices existe déjà, ne pas mélanger | KinéBilan déplacé dans le dépôt dédié `kinebilan` (historique conservé, e-mail de l'auteur remplacé par l'adresse anonyme GitHub) ; publication via GitHub Pages depuis ce dépôt |
+| 05/12/2026 | V1.1 : bilan adaptatif en 4 étapes (motif et orientation → interrogatoire → examen → synthèse et plan), orientation zone › articulation › profil | Utilisateur : « Oui, je valide » | Moteur de présentation au-dessus du schéma existant (mêmes identifiants de champs) ; l'éditeur V1 reste accessible (« Vue complète ») |
+| 05/12/2026 | Choisir un profil avant l'examen biaise le raisonnement | Expert métier : risque de biais. UX : indispensable pour filtrer | « Orientation » = hypothèse modifiable + « Je ne sais pas encore » (dépistage) ; réorientation sans effacement |
+| 05/12/2026 | Profils cliniques (liste complète MS, MI, rachis) et profils aussi pour gériatrie, neuro, respiratoire, pelvi-périnéal, ATM | Utilisateur | Adopté ; nouveau module court « Rachis dorsal » |
+| 05/12/2026 | Fiche papier généraliste 1 page A4 | Utilisateur : vierge + pré-remplie | Adopté (en-tête du cabinet + identité du patient en option) |

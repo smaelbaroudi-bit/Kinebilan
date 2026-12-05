@@ -1,7 +1,7 @@
 // V1.1 — Éditeur guidé (#/bilan/:id) : orientation Épaule › tendinopathie › D, raccourcis, essentiel,
 // changement d'orientation sans perte de données, vue complète, PDF ; compte les touchers / saisies d'un bilan
 // épaule-tendinopathie typique ; captures 360×740 de chaque étape dans tests/e2e/captures-v1.1/.
-// Usage : node t9-adaptatif.js   (serveur statique sur KB_URL, défaut http://127.0.0.1:8765/ — voir run-all.sh)
+// Usage : node t10-adaptatif.js   (serveur statique sur KB_URL, défaut http://127.0.0.1:8765/ — voir run-all.sh)
 const L = require('./lib');
 const { check, goto, waitView, idb, capturePdf, audit } = L;
 const fs = require('fs');
@@ -29,7 +29,7 @@ const getBilan = (page, id) => idb(page, 'bilans', id);
 async function capture(page, name) {
   await page.waitForTimeout(250);
   await page.screenshot({ path: path.join(CAP, name + '.png') });
-  await page.screenshot({ path: path.join(L.OUT, 't9-' + name + '-page.png'), fullPage: true });
+  await page.screenshot({ path: path.join(L.OUT, 't10-' + name + '-page.png'), fullPage: true });
 }
 async function stepAudit(page, label) {
   const a = await audit(page);
@@ -219,7 +219,7 @@ async function stepAudit(page, label) {
 
     // ---------- PDF ----------
     phase = '5. PDF';
-    const pdf = await capturePdf(page, async () => { await tap(page.locator('.ba-footer .ba-footer-pdf')); count('touchers'); /* « Bilan complet » (feuille de choix) */ }, 't9-bilan-guide');
+    const pdf = await capturePdf(page, async () => { await tap(page.locator('.ba-footer .ba-footer-pdf')); count('touchers'); /* « Bilan complet » (feuille de choix) */ }, 't10-bilan-guide');
     const txt = pdfText(pdf.path);
     check('G5.1', 'PDF généré depuis la vue guidée (choix complet / synthèse)', fs.statSync(pdf.path).size > 5000 && /Neer/.test(txt) && /Douleur épaule droite/.test(txt), `${pdf.suggested}, ${txt.length} car.`);
     phase = 'hors bilan';
@@ -234,7 +234,7 @@ async function stepAudit(page, label) {
     }
     const q11 = counts['3b. QuickDASH (11 items)']?.touchers || 0;
     console.log(`  TOTAL                        ${T} touchers (dont ${q11} pour le QuickDASH), ${S} saisies clavier ; sans questionnaire : ${T - q11} touchers`);
-    fs.writeFileSync(path.join(L.OUT, 't9-touchers.json'), JSON.stringify({ counts, total: { touchers: T, saisies: S, sansQuestionnaire: T - q11 } }, null, 1));
+    fs.writeFileSync(path.join(L.OUT, 't10-touchers.json'), JSON.stringify({ counts, total: { touchers: T, saisies: S, sansQuestionnaire: T - q11 } }, null, 1));
     check('G6.0', `Comptage : ${T} touchers dont ${S} saisies clavier (${T - q11} sans le QuickDASH)`, T > 0);
 
     // ---------- change orientation -> Genou, then back ----------
@@ -405,12 +405,12 @@ async function stepAudit(page, label) {
     }
     await type(f1('plan_traitement', 'frequence').locator('input'), '2 séances / semaine');
     await type(f1('plan_traitement', 'nb_seances').locator('input'), '12');
-    await capturePdf(page, async () => { await tap(page.locator('.be-footer-pdf')); count('touchers'); }, 't9-bilan-v1-comparaison');
+    await capturePdf(page, async () => { await tap(page.locator('.be-footer-pdf')); count('touchers'); }, 't10-bilan-v1-comparaison');
     phase = 'hors bilan';
     const v1c = counts.V1;
-    const g = JSON.parse(fs.readFileSync(path.join(L.OUT, 't9-touchers.json'), 'utf8')).total;
+    const g = JSON.parse(fs.readFileSync(path.join(L.OUT, 't10-touchers.json'), 'utf8')).total;
     console.log(`\n=== Comparaison (même bilan, sans QuickDASH) : vue guidée ${g.sansQuestionnaire} touchers / ${g.saisies} saisies — vue complète V1 ${v1c.touchers} touchers / ${v1c.saisies} saisies ===`);
-    fs.writeFileSync(path.join(L.OUT, 't9-touchers.json'), JSON.stringify({ counts, total: g, v1: v1c }, null, 1));
+    fs.writeFileSync(path.join(L.OUT, 't10-touchers.json'), JSON.stringify({ counts, total: g, v1: v1c }, null, 1));
     check('G12.1', `Vue guidée plus économe que la vue complète (${g.sansQuestionnaire} contre ${v1c.touchers} touchers sans questionnaire ; création du bilan incluse côté guidé)`, g.sansQuestionnaire < v1c.touchers);
 
     const errs = errors.filter(e => !/Service Worker registration blocked|willReadFrequently/.test(e));
@@ -419,8 +419,8 @@ async function stepAudit(page, label) {
     console.error(e);
     check('FATAL', 'Exception', false, e.message);
   } finally {
-    fs.writeFileSync(path.join(L.OUT, 't9-console.txt'), errors.join('\n') + '\n--- dialogs ---\n' + dialogs.join('\n'));
-    L.saveResults('t9-adaptatif');
+    fs.writeFileSync(path.join(L.OUT, 't10-console.txt'), errors.join('\n') + '\n--- dialogs ---\n' + dialogs.join('\n'));
+    L.saveResults('t10-adaptatif');
     await browser.close();
   }
 })();

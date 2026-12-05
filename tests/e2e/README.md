@@ -11,9 +11,9 @@ en émulation mobile.
 
 **V1.1 (bilan adaptatif) :** `#/bilan/:id` ouvre l'éditeur guidé ; l'éditeur V1 (accordéon) est sur `#/bilan/:id/complet`.
 Les scripts t1 à t8 testent l'éditeur V1 et passent donc par `/complet` (`L.toFullView(page)` après une création depuis
-la fiche patient). `t9-adaptatif.js` teste l'éditeur guidé (orientation Épaule › tendinopathie › D, raccourcis,
+la fiche patient). `t10-adaptatif.js` teste l'éditeur guidé (orientation Épaule › tendinopathie › D, raccourcis,
 réorientation vers le genou sans perte de données, vue complète, PDF), affiche le nombre de touchers / saisies d'un
-bilan type (`out/t9-touchers.json`) et enregistre des captures 360×740 de chaque étape dans `captures-v1.1/`
-(pages entières : `out/t9-*-page.png`). Lancer seul : servir le dépôt (`python3 -m http.server 8765`) puis `node t9-adaptatif.js`.
+bilan type (`out/t10-touchers.json`) et enregistre des captures 360×740 de chaque étape dans `captures-v1.1/`
+(pages entières : `out/t10-*-page.png`). Lancer seul : servir le dépôt (`python3 -m http.server 8765`) puis `node t10-adaptatif.js`.
 
 **Limites :** ces scripts ne remplacent pas la check-list sur vrais téléphones (`docs/CHECKLIST_TELEPHONE.md`).
